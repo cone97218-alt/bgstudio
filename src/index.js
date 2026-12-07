@@ -41,7 +41,10 @@
   // 4. Initialize Theme Engine (respects uiEnabled === false -> 100% native ST appearance)
   BGS.themeEngine.init();
 
-  // 5. Mount Studio Toolbar, Settings Drawer & HD Lightbox
+  // 5. Initialize Batch Delete Engine (Global & Chat backgrounds)
+  BGS.batchDelete.init();
+
+  // 6. Mount Studio Toolbar, Settings Drawer & HD Lightbox
   BGS.studioUi.init();
 
   // Expose lightweight public API on host for debugging / integration

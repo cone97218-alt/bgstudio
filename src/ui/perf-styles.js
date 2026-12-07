@@ -52,9 +52,98 @@ const PERF_CSS = `
   letter-spacing: 0.01em;
 }
 
-/* Filter hidden */
-#Backgrounds .bg_example.bgs-filter-hidden {
+/* Filter & Fast-Search hidden */
+#Backgrounds .bg_example.bgs-filter-hidden,
+#Backgrounds .bg_example.bgs-search-hidden,
+#Backgrounds .bg_folder_tile.bgs-search-hidden {
   display: none !important;
+}
+
+/* Batch Delete Mode (works both with Appearance ON and OFF) */
+#bgs-batch-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgb(from var(--SmartThemeChatTintColor, #1a1a20) r g b / 0.96);
+  border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+#bgs-batch-bar.is-visible {
+  display: flex;
+}
+
+.bgs-batch-count {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.bgs-batch-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bgs-batch-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+  background: rgba(128, 128, 128, 0.16);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bgs-batch-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.bgs-batch-btn.is-danger {
+  background: #dc2626;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+#Backgrounds.bgs-batch-mode .bg_example .jg-menu {
+  display: none !important;
+}
+
+#Backgrounds.bgs-batch-mode .bg_example {
+  cursor: pointer;
+}
+
+#Backgrounds.bgs-batch-mode .bg_example.bgs-batch-selected {
+  outline: 2.5px solid #ef4444 !important;
+  outline-offset: -1px;
+}
+
+#Backgrounds.bgs-batch-mode .bg_example.bgs-batch-selected::after {
+  content: "\\f00c";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 /* Bound theme badge (美化管理 window.themeManager integration) */
@@ -127,15 +216,17 @@ const PERF_CSS = `
   }
 }
 
-/* Compact native entry button when Appearance is OFF */
-#bgs-native-entry-btn {
+/* Compact icon-only native entry buttons when Appearance is OFF */
+#bgs-native-entry-btn,
+#bgs-native-batch-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-#Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn {
+#Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn,
+#Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn {
   display: none !important;
 }
 `;

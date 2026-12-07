@@ -1,4 +1,4 @@
-// Reactive preference store (IndexedDB primary + localStorage best-effort sync)
+// Reactive preference store (IndexedDB primary + localStorage sync + dirty-key guard)
 const LS_PREFS_KEY = 'st_bgstudio_prefs_v1';
 const IDB_PREFS_KEY = 'prefs_v1';
 
@@ -8,6 +8,7 @@ const DEFAULT_PREFS = Object.freeze({
   hdThumbnails: true,
   hdMaxEdge: 560, // 480 | 560 | 720 | 0 (original)
   smoothRender: true,
+  fastSearch: true,
   crispNativeTitle: true,
 
   // Independent Appearance Engine (false = 100% native ST drawer appearance)
@@ -23,6 +24,7 @@ const DEFAULT_PREFS = Object.freeze({
 });
 
 const PREF_KEYS = Object.keys(DEFAULT_PREFS);
+const dirtyKeys = new Set();
 
 function readLocalSync() {
   try {
@@ -52,25 +54,26 @@ const listeners = new Set();
 function persistPrefs() {
   const snapshot = {};
   for (const k of PREF_KEYS) snapshot[k] = state[k];
-  BGS.env.kvDb.set(IDB_PREFS_KEY, snapshot).catch(() => {});
   try {
     BGS.env.host.localStorage?.setItem(LS_PREFS_KEY, JSON.stringify(snapshot));
   } catch {}
+  BGS.env.kvDb.set(IDB_PREFS_KEY, snapshot).catch(() => {});
 }
 
 async function hydrateFromIdb() {
   const saved = await BGS.env.kvDb.get(IDB_PREFS_KEY);
-  if (saved && typeof saved === 'object') {
-    const merged = sanitizePrefs(saved);
-    const changed = [];
-    for (const k of PREF_KEYS) {
-      if (state[k] !== merged[k]) {
-        state[k] = merged[k];
-        changed.push(k);
-      }
+  if (!saved || typeof saved !== 'object') return;
+  const merged = sanitizePrefs(saved);
+  const changed = [];
+  for (const k of PREF_KEYS) {
+    // Never overwrite keys the user already modified in this session
+    if (dirtyKeys.has(k)) continue;
+    if (state[k] !== merged[k]) {
+      state[k] = merged[k];
+      changed.push(k);
     }
-    if (changed.length) emit(changed);
   }
+  if (changed.length) emit(changed);
 }
 
 function emit(changedKeys) {
@@ -90,6 +93,7 @@ function update(patch) {
   const changed = [];
   for (const k of Object.keys(patch)) {
     if (!PREF_KEYS.includes(k)) continue;
+    dirtyKeys.add(k);
     if (state[k] !== patch[k]) {
       state[k] = patch[k];
       changed.push(k);

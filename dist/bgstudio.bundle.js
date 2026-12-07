@@ -1,15 +1,15 @@
 /*!
- * ST BGStudio v1.0.0+bfeee96704
- * Built: 2026-12-07T23:47:00.210Z
+ * ST BGStudio v1.1.0+05d8b4f086
+ * Built: 2026-12-07T23:57:05.724Z
  * Repo: https://github.com/cone97218-alt/bgstudio
  */
 (function (globalScope) {
   'use strict';
 
   const BGS = {
-    VERSION: "1.0.0",
-    BUILD_HASH: "bfeee96704",
-    BUILD_TIME: "2026-12-07T23:47:00.210Z",
+    VERSION: "1.1.0",
+    BUILD_HASH: "05d8b4f086",
+    BUILD_TIME: "2026-12-07T23:57:05.724Z",
     REPO: 'cone97218-alt/bgstudio',
     BRANCH: 'main',
   };
@@ -221,7 +221,7 @@
   };
 
   // === MODULE: core/store.js ===
-  // Reactive preference store (IndexedDB primary + localStorage best-effort sync)
+  // Reactive preference store (IndexedDB primary + localStorage sync + dirty-key guard)
   const LS_PREFS_KEY = 'st_bgstudio_prefs_v1';
   const IDB_PREFS_KEY = 'prefs_v1';
 
@@ -231,6 +231,7 @@
     hdThumbnails: true,
     hdMaxEdge: 560, // 480 | 560 | 720 | 0 (original)
     smoothRender: true,
+    fastSearch: true,
     crispNativeTitle: true,
 
     // Independent Appearance Engine (false = 100% native ST drawer appearance)
@@ -246,6 +247,7 @@
   });
 
   const PREF_KEYS = Object.keys(DEFAULT_PREFS);
+  const dirtyKeys = new Set();
 
   function readLocalSync() {
     try {
@@ -275,25 +277,26 @@
   function persistPrefs() {
     const snapshot = {};
     for (const k of PREF_KEYS) snapshot[k] = state[k];
-    BGS.env.kvDb.set(IDB_PREFS_KEY, snapshot).catch(() => {});
     try {
       BGS.env.host.localStorage?.setItem(LS_PREFS_KEY, JSON.stringify(snapshot));
     } catch {}
+    BGS.env.kvDb.set(IDB_PREFS_KEY, snapshot).catch(() => {});
   }
 
   async function hydrateFromIdb() {
     const saved = await BGS.env.kvDb.get(IDB_PREFS_KEY);
-    if (saved && typeof saved === 'object') {
-      const merged = sanitizePrefs(saved);
-      const changed = [];
-      for (const k of PREF_KEYS) {
-        if (state[k] !== merged[k]) {
-          state[k] = merged[k];
-          changed.push(k);
-        }
+    if (!saved || typeof saved !== 'object') return;
+    const merged = sanitizePrefs(saved);
+    const changed = [];
+    for (const k of PREF_KEYS) {
+      // Never overwrite keys the user already modified in this session
+      if (dirtyKeys.has(k)) continue;
+      if (state[k] !== merged[k]) {
+        state[k] = merged[k];
+        changed.push(k);
       }
-      if (changed.length) emit(changed);
     }
+    if (changed.length) emit(changed);
   }
 
   function emit(changedKeys) {
@@ -313,6 +316,7 @@
     const changed = [];
     for (const k of Object.keys(patch)) {
       if (!PREF_KEYS.includes(k)) continue;
+      dirtyKeys.add(k);
       if (state[k] !== patch[k]) {
         state[k] = patch[k];
         changed.push(k);
@@ -1098,6 +1102,82 @@
     scanAllCards();
   }
 
+  function evictThumbCache(bgfile, isCustom) {
+    const { host, thumbDb } = BGS.env;
+    for (const edge of [480, 560, 720]) {
+      const key = makeThumbCacheKey(bgfile, isCustom, edge);
+      if (memBlobUrls.has(key)) {
+        try { (host.URL || URL).revokeObjectURL(memBlobUrls.get(key)); } catch {}
+        memBlobUrls.delete(key);
+      }
+      thumbDb.del(key).catch(() => {});
+    }
+  }
+
+  // Zero-reflow instant search filter (replaces ST's jQuery .toggle() layout thrash)
+  function applyFastSearch(rawQuery) {
+    const { doc } = BGS.env;
+    const q = String(rawQuery || '').trim().toLowerCase();
+    const containers = [
+      doc.getElementById('bg_menu_content'),
+      doc.getElementById('bg_custom_content'),
+    ].filter(Boolean);
+
+    for (const container of containers) {
+      const cards = container.querySelectorAll('.bg_example');
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (!q) {
+          card.classList.remove('bgs-search-hidden');
+          continue;
+        }
+        let hay = card.dataset.bgsSearchKey;
+        if (!hay) {
+          hay = `${card.getAttribute('title') || ''} ${card.getAttribute('bgfile') || ''}`.toLowerCase();
+          card.dataset.bgsSearchKey = hay;
+        }
+        card.classList.toggle('bgs-search-hidden', !hay.includes(q));
+      }
+    }
+
+    const folderGrid = doc.getElementById('bg_folder_grid');
+    if (folderGrid) {
+      const tiles = folderGrid.querySelectorAll('.bg_folder_tile:not(.bg_new_folder_tile)');
+      for (let i = 0; i < tiles.length; i++) {
+        const tile = tiles[i];
+        if (!q) {
+          tile.classList.remove('bgs-search-hidden');
+          continue;
+        }
+        const name = (tile.querySelector('.bg_folder_tile_name')?.textContent || '').toLowerCase();
+        tile.classList.toggle('bgs-search-hidden', !name.includes(q));
+      }
+    }
+  }
+
+  function initFastSearch() {
+    const { doc, signal, onCleanup } = BGS.env;
+    const input = doc.getElementById('bg-filter');
+    if (!input) return;
+
+    input.addEventListener(
+      'input',
+      (e) => {
+        const prefs = BGS.store.get();
+        if (!prefs.perfEnabled || !prefs.fastSearch) return;
+        e.stopImmediatePropagation();
+        applyFastSearch(input.value);
+      },
+      { capture: true, signal }
+    );
+
+    onCleanup(() => {
+      doc.querySelectorAll('#Backgrounds .bgs-search-hidden').forEach((el) => {
+        el.classList.remove('bgs-search-hidden');
+      });
+    });
+  }
+
   async function getCacheCount() {
     return BGS.env.thumbDb.count();
   }
@@ -1108,6 +1188,7 @@
 
     applyPerfAttributes();
     setupObservers();
+    initFastSearch();
     scanAllCards();
 
     // Re-scan when #Backgrounds drawer opens
@@ -1163,8 +1244,374 @@
     init,
     scanAllCards,
     clearThumbCache,
+    evictThumbCache,
     getCacheCount,
     getFullBgUrl,
+  };
+
+  // === MODULE: core/batch-delete.js ===
+  // Batch Delete Engine for Global & Chat Backgrounds (4-concurrency safe API + built-in confirm modal)
+  const BATCH_BAR_ID = 'bgs-batch-bar';
+  const CONFIRM_ID = 'st-bgs-confirm-overlay';
+
+  let batchActive = false;
+  const selectedFiles = new Set(); // key: `${isCustom ? 'c' : 'g'}::${bgfile}`
+  let deleting = false;
+
+  function makeKey(bgfile, isCustom) {
+    return `${isCustom ? 'c' : 'g'}::${bgfile}`;
+  }
+
+  function parseKey(key) {
+    const idx = key.indexOf('::');
+    return {
+      isCustom: key.slice(0, idx) === 'c',
+      bgfile: key.slice(idx + 2),
+    };
+  }
+
+  function getActiveContainer() {
+    const { doc } = BGS.env;
+    const chatTab = doc.getElementById('bg_chat_tab');
+    const isChatVisible = chatTab && chatTab.style.display !== 'none' && chatTab.offsetParent !== null;
+    return isChatVisible ? doc.getElementById('bg_custom_content') : doc.getElementById('bg_menu_content');
+  }
+
+  function getRequestHeadersSafe() {
+    const { host } = BGS.env;
+    try {
+      const ctx = host.SillyTavern?.getContext?.();
+      if (ctx && typeof ctx.getRequestHeaders === 'function') {
+        return ctx.getRequestHeaders();
+      }
+    } catch {}
+    return { 'Content-Type': 'application/json' };
+  }
+
+  function syncBatchUi() {
+    const { doc } = BGS.env;
+    const drawer = doc.getElementById('Backgrounds');
+    if (drawer) {
+      drawer.classList.toggle('bgs-batch-mode', batchActive);
+    }
+
+    const bar = doc.getElementById(BATCH_BAR_ID);
+    if (bar) {
+      bar.classList.toggle('is-visible', batchActive);
+      const countEl = bar.querySelector('[data-bgs-batch="count"]');
+      if (countEl) countEl.textContent = `已选 ${selectedFiles.size} 张`;
+      const delBtn = bar.querySelector('[data-bgs-batch-act="delete"]');
+      if (delBtn) {
+        delBtn.disabled = deleting || selectedFiles.size === 0;
+        delBtn.innerHTML = deleting
+          ? '<i class="fa-solid fa-spinner fa-spin"></i> 删除中'
+          : `<i class="fa-solid fa-trash-can"></i> 删除 (${selectedFiles.size})`;
+      }
+    }
+
+    // Sync card selection visual state in-place
+    doc.querySelectorAll('#bg_menu_content .bg_example, #bg_custom_content .bg_example').forEach((card) => {
+      const bgfile = card.getAttribute('bgfile') || '';
+      const isCustom = card.getAttribute('custom') === 'true';
+      const isSel = batchActive && selectedFiles.has(makeKey(bgfile, isCustom));
+      card.classList.toggle('bgs-batch-selected', isSel);
+    });
+
+    // Sync toolbar toggle button state
+    doc.querySelectorAll('[data-bgs-act="toggle-batch"], #bgs-native-batch-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', batchActive);
+    });
+  }
+
+  function enterBatchMode() {
+    batchActive = true;
+    selectedFiles.clear();
+    syncBatchUi();
+  }
+
+  function exitBatchMode() {
+    batchActive = false;
+    selectedFiles.clear();
+    syncBatchUi();
+  }
+
+  function toggleBatchMode() {
+    if (batchActive) exitBatchMode();
+    else enterBatchMode();
+  }
+
+  function selectAllVisible() {
+    const container = getActiveContainer();
+    if (!container) return;
+    const cards = container.querySelectorAll('.bg_example');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (card.classList.contains('bgs-filter-hidden') || card.classList.contains('bgs-search-hidden')) continue;
+      if (card.style.display === 'none') continue;
+      const bgfile = card.getAttribute('bgfile');
+      if (!bgfile) continue;
+      const isCustom = card.getAttribute('custom') === 'true';
+      selectedFiles.add(makeKey(bgfile, isCustom));
+    }
+    syncBatchUi();
+  }
+
+  function clearSelection() {
+    selectedFiles.clear();
+    syncBatchUi();
+  }
+
+  function openConfirmModal(title, message, confirmLabel = '确认删除') {
+    const { doc, signal } = BGS.env;
+    return new Promise((resolve) => {
+      let overlay = doc.getElementById(CONFIRM_ID);
+      if (overlay) overlay.remove();
+
+      overlay = doc.createElement('div');
+      overlay.id = CONFIRM_ID;
+      overlay.innerHTML = `
+        <div class="bgs-confirm-box" role="alertdialog" aria-modal="true">
+          <div class="bgs-confirm-title">${BGS.env.escapeHtml(title)}</div>
+          <div class="bgs-confirm-msg">${BGS.env.escapeHtml(message)}</div>
+          <div class="bgs-confirm-actions">
+            <button type="button" class="bgs-action-btn" data-bgs-cfm="cancel">取消</button>
+            <button type="button" class="bgs-action-btn is-danger" data-bgs-cfm="ok">${BGS.env.escapeHtml(confirmLabel)}</button>
+          </div>
+        </div>
+      `;
+      doc.body.appendChild(overlay);
+
+      const stopEv = (e) => e.stopPropagation();
+      for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) {
+        overlay.addEventListener(ev, stopEv, { signal });
+      }
+
+      const done = (val) => {
+        overlay.remove();
+        resolve(val);
+      };
+
+      overlay.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === overlay || e.target.closest('[data-bgs-cfm="cancel"]')) {
+            done(false);
+          } else if (e.target.closest('[data-bgs-cfm="ok"]')) {
+            done(true);
+          }
+        },
+        { signal }
+      );
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          doc.removeEventListener('keydown', onKey);
+          done(false);
+        }
+      };
+      doc.addEventListener('keydown', onKey, { signal });
+
+      void overlay.offsetWidth;
+      overlay.classList.add('is-open');
+    });
+  }
+
+  async function runBatchDelete() {
+    if (deleting || selectedFiles.size === 0) return;
+    const items = Array.from(selectedFiles).map(parseKey);
+    const boundHits = items.filter((it) => BGS.tmBridge.getThemesForBg(it.bgfile).length > 0);
+
+    let msg = `确定删除已选的 ${items.length} 张背景图？此操作不可撤销。`;
+    if (boundHits.length > 0) {
+      msg += ` 其中 ${boundHits.length} 张已绑定美化主题。`;
+    }
+
+    const confirmed = await openConfirmModal('批量删除背景', msg, `删除 ${items.length} 张`);
+    if (!confirmed) return;
+
+    deleting = true;
+    syncBatchUi();
+
+    const { host, doc, notify } = BGS.env;
+    const headers = getRequestHeadersSafe();
+    const globalItems = items.filter((it) => !it.isCustom);
+    const customItems = items.filter((it) => it.isCustom);
+
+    let okCount = 0;
+    let failCount = 0;
+
+    // 1. Delete global backgrounds with 4-concurrency pool
+    const queue = [...globalItems];
+    const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+      while (queue.length > 0) {
+        const it = queue.shift();
+        try {
+          const res = await host.fetch('/api/backgrounds/delete', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ bg: it.bgfile }),
+          });
+          if (res.ok) {
+            okCount++;
+            removeDeletedCardDom(it.bgfile, false);
+            BGS.perf.evictThumbCache?.(it.bgfile, false);
+          } else {
+            failCount++;
+          }
+        } catch {
+          failCount++;
+        }
+      }
+    });
+    await Promise.all(workers);
+
+    // 2. Delete chat-specific custom backgrounds from chat_metadata
+    if (customItems.length > 0) {
+      try {
+        const ctx = host.SillyTavern?.getContext?.();
+        const list = ctx?.chatMetadata?.chat_backgrounds;
+        if (Array.isArray(list)) {
+          for (const it of customItems) {
+            const idx = list.indexOf(it.bgfile);
+            if (idx !== -1) list.splice(idx, 1);
+            removeDeletedCardDom(it.bgfile, true);
+            BGS.perf.evictThumbCache?.(it.bgfile, true);
+            okCount++;
+          }
+          if (typeof ctx.saveMetadata === 'function') {
+            await ctx.saveMetadata();
+          }
+        } else {
+          failCount += customItems.length;
+        }
+      } catch {
+        failCount += customItems.length;
+      }
+    }
+
+    deleting = false;
+    exitBatchMode();
+
+    // Refresh chat hint if empty
+    const customBox = doc.getElementById('bg_custom_content');
+    const chatHint = doc.getElementById('bg_chat_hint');
+    if (customBox && chatHint) {
+      chatHint.style.display = customBox.children.length === 0 ? '' : 'none';
+    }
+
+    if (failCount === 0) {
+      notify('success', `已删除 ${okCount} 张背景`);
+    } else {
+      notify('warning', `已删除 ${okCount} 张，失败 ${failCount} 张`);
+    }
+  }
+
+  function removeDeletedCardDom(bgfile, isCustom) {
+    const { doc } = BGS.env;
+    const container = doc.getElementById(isCustom ? 'bg_custom_content' : 'bg_menu_content');
+    if (!container) return;
+    const cards = container.querySelectorAll('.bg_example');
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i].getAttribute('bgfile') === bgfile) {
+        cards[i].remove();
+        break;
+      }
+    }
+  }
+
+  function mountBatchBar() {
+    const { doc, signal, onCleanup } = BGS.env;
+    const tabs = doc.getElementById('bg_tabs');
+    if (!tabs) return;
+
+    let bar = doc.getElementById(BATCH_BAR_ID);
+    if (!bar) {
+      bar = doc.createElement('div');
+      bar.id = BATCH_BAR_ID;
+      bar.innerHTML = `
+        <span class="bgs-batch-count" data-bgs-batch="count">已选 0 张</span>
+        <div class="bgs-batch-btns">
+          <button type="button" class="bgs-batch-btn" data-bgs-batch-act="all">全选</button>
+          <button type="button" class="bgs-batch-btn" data-bgs-batch-act="none">清空</button>
+          <button type="button" class="bgs-batch-btn is-danger" data-bgs-batch-act="delete" disabled>
+            <i class="fa-solid fa-trash-can"></i> 删除 (0)
+          </button>
+          <button type="button" class="bgs-batch-btn" data-bgs-batch-act="exit">完成</button>
+        </div>
+      `;
+      const list = tabs.querySelector('.bg_tabs_list');
+      if (list && list.nextSibling) {
+        tabs.insertBefore(bar, list.nextSibling);
+      } else {
+        tabs.appendChild(bar);
+      }
+    }
+
+    bar.addEventListener(
+      'click',
+      (e) => {
+        const btn = e.target.closest('[data-bgs-batch-act]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const act = btn.getAttribute('data-bgs-batch-act');
+        if (act === 'all') selectAllVisible();
+        else if (act === 'none') clearSelection();
+        else if (act === 'delete') runBatchDelete();
+        else if (act === 'exit') exitBatchMode();
+      },
+      { signal }
+    );
+
+    // Intercept card clicks in capture phase when batchActive === true (prevents ST & bgBinding from switching bg)
+    const drawer = doc.getElementById('Backgrounds');
+    if (drawer) {
+      drawer.addEventListener(
+        'click',
+        (e) => {
+          if (!batchActive) return;
+          const card = e.target.closest('.bg_example');
+          if (!card) return;
+          if (e.target.closest('.bgs-preview-btn')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          const bgfile = card.getAttribute('bgfile');
+          if (!bgfile) return;
+          const isCustom = card.getAttribute('custom') === 'true';
+          const key = makeKey(bgfile, isCustom);
+          if (selectedFiles.has(key)) selectedFiles.delete(key);
+          else selectedFiles.add(key);
+          syncBatchUi();
+        },
+        { capture: true, signal }
+      );
+    }
+
+    onCleanup(() => {
+      const el = doc.getElementById(BATCH_BAR_ID);
+      if (el) el.remove();
+      const cfm = doc.getElementById(CONFIRM_ID);
+      if (cfm) cfm.remove();
+      const d = doc.getElementById('Backgrounds');
+      if (d) {
+        d.classList.remove('bgs-batch-mode');
+        d.querySelectorAll('.bgs-batch-selected').forEach((n) => n.classList.remove('bgs-batch-selected'));
+      }
+    });
+  }
+
+  function init() {
+    mountBatchBar();
+  }
+
+  BGS.batchDelete = {
+    init,
+    toggle: toggleBatchMode,
+    enter: enterBatchMode,
+    exit: exitBatchMode,
+    isActive: () => batchActive,
+    syncUi: syncBatchUi,
   };
 
   // === MODULE: ui/perf-styles.js ===
@@ -1222,9 +1669,98 @@
     letter-spacing: 0.01em;
   }
 
-  /* Filter hidden */
-  #Backgrounds .bg_example.bgs-filter-hidden {
+  /* Filter & Fast-Search hidden */
+  #Backgrounds .bg_example.bgs-filter-hidden,
+  #Backgrounds .bg_example.bgs-search-hidden,
+  #Backgrounds .bg_folder_tile.bgs-search-hidden {
     display: none !important;
+  }
+
+  /* Batch Delete Mode (works both with Appearance ON and OFF) */
+  #bgs-batch-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    background: rgb(from var(--SmartThemeChatTintColor, #1a1a20) r g b / 0.96);
+    border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  #bgs-batch-bar.is-visible {
+    display: flex;
+  }
+
+  .bgs-batch-count {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .bgs-batch-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bgs-batch-btn {
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+    background: rgba(128, 128, 128, 0.16);
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .bgs-batch-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .bgs-batch-btn.is-danger {
+    background: #dc2626;
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  #Backgrounds.bgs-batch-mode .bg_example .jg-menu {
+    display: none !important;
+  }
+
+  #Backgrounds.bgs-batch-mode .bg_example {
+    cursor: pointer;
+  }
+
+  #Backgrounds.bgs-batch-mode .bg_example.bgs-batch-selected {
+    outline: 2.5px solid #ef4444 !important;
+    outline-offset: -1px;
+  }
+
+  #Backgrounds.bgs-batch-mode .bg_example.bgs-batch-selected::after {
+    content: "\\f00c";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 6;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   }
 
   /* Bound theme badge (美化管理 window.themeManager integration) */
@@ -1297,15 +1833,17 @@
     }
   }
 
-  /* Compact native entry button when Appearance is OFF */
-  #bgs-native-entry-btn {
+  /* Compact icon-only native entry buttons when Appearance is OFF */
+  #bgs-native-entry-btn,
+  #bgs-native-batch-btn {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    justify-content: center;
     flex-shrink: 0;
   }
 
-  #Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn {
+  #Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn,
+  #Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn {
     display: none !important;
   }
   `;
@@ -1464,11 +2002,12 @@
   }
 
   /* === Base Makeover Surface Overrides when uiEnabled === true === */
+  #Backgrounds.drawer-content[data-bgs-ui="on"],
   #Backgrounds[data-bgs-ui="on"] {
     --bgs-radius-card: 10px;
     --bgs-radius-ctrl: 8px;
     --bgs-gap: 8px;
-    background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96));
+    background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96)) !important;
     color: var(--bgs-ink, var(--SmartThemeBodyColor));
   }
 
@@ -1781,58 +2320,108 @@
     line-height: 1.35;
   }
 
-  /* Custom Capsule Toggle Switch (blocks ST global checkbox::before) */
+  /* Pure Button Switch (100% immune to ST global checkbox CSS) */
   .bgs-switch {
     position: relative;
     display: inline-flex;
     align-items: center;
-    width: 40px;
-    height: 22px;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.36);
     flex-shrink: 0;
     cursor: pointer;
-  }
-
-  .bgs-switch input {
-    opacity: 0 !important;
-    width: 0 !important;
-    height: 0 !important;
-    margin: 0 !important;
-    position: absolute;
-  }
-
-  .bgs-switch input::before,
-  .bgs-switch input:checked::before {
-    content: none !important;
-    display: none !important;
-  }
-
-  .bgs-switch-track {
-    position: absolute;
-    inset: 0;
-    border-radius: 999px;
-    background: rgba(128, 128, 128, 0.35);
     transition: background-color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .bgs-switch-track::after {
+  .bgs-switch::after {
     content: "";
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     transition: transform 0.16s cubic-bezier(0.2, 0.85, 0.3, 1);
+    pointer-events: none;
   }
 
-  .bgs-switch input:checked + .bgs-switch-track {
-    background: var(--SmartThemeQuoteColor, #4f8ef7);
+  .bgs-switch.is-on {
+    background: #3b82f6;
   }
 
-  .bgs-switch input:checked + .bgs-switch-track::after {
+  .bgs-switch.is-on::after {
     transform: translate3d(18px, 0, 0);
+  }
+
+  /* Built-in Confirm Dialog */
+  #st-bgs-confirm-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 99995 !important;
+    background: rgba(0, 0, 0, 0.56);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease;
+  }
+
+  #st-bgs-confirm-overlay.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .bgs-confirm-box {
+    width: min(360px, 92vw);
+    padding: 18px;
+    border-radius: 14px;
+    background: rgb(from var(--SmartThemeChatTintColor, #1a1a20) r g b / 0.99);
+    color: var(--SmartThemeBodyColor, #f1f1f1);
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bgs-confirm-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .bgs-confirm-msg {
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.85;
+  }
+
+  .bgs-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .bgs-action-btn.is-danger {
+    background: #dc2626;
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  .bgs-action-btn.is-danger:hover {
+    background: #b91c1c;
   }
 
   /* Segmented Pills */
@@ -2659,190 +3248,16 @@
   `,
   });
 
-  // === MODULE: themes/nature-journal.js ===
-  // Tier B Theme 6: 自然图鉴 (Nature Journal) — Botanical Sage & Parchment Specimen Gallery
-  BGS.themeEngine.register({
-    id: 'nature-journal',
-    name: '自然图鉴',
-    tier: 'makeover',
-    description: '植物志标本馆配色 · 鼠尾草绿与羊皮纸柔和层次',
-    swatch: ['#4d7c5b', '#eef2eb'],
-    css: `
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="nature-journal"] {
-    --bgs-radius-card: 10px;
-    --bgs-radius-ctrl: 8px;
-    --bgs-gap: 9px;
-    font-family: "Georgia", "Noto Serif SC", "PingFang SC", serif;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="nature-journal"][data-bgs-mode="light"] {
-    --bgs-shell-bg: #eef2eb;
-    --bgs-header-bg: #f6f8f4;
-    --bgs-ink: #1f2d24;
-    --bgs-muted: #52685a;
-    --bgs-accent: #3d6b4c;
-    --bgs-solid-ink: #ffffff;
-    --bgs-card: #ffffff;
-    --bgs-card-solid: #f6f8f4;
-    --bgs-recessed: rgba(31, 45, 36, 0.06);
-    --bgs-pill: rgba(61, 107, 76, 0.09);
-    --bgs-pill-hover: rgba(61, 107, 76, 0.16);
-    --bgs-line: rgba(31, 45, 36, 0.12);
-    --bgs-line-strong: rgba(31, 45, 36, 0.26);
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="nature-journal"][data-bgs-mode="dark"] {
-    --bgs-shell-bg: #141a16;
-    --bgs-header-bg: #19201c;
-    --bgs-ink: #e4ece6;
-    --bgs-muted: #8fa596;
-    --bgs-accent: #68a47b;
-    --bgs-solid-ink: #111914;
-    --bgs-card: #1d2620;
-    --bgs-card-solid: #1c241f;
-    --bgs-recessed: rgba(228, 236, 230, 0.06);
-    --bgs-pill: rgba(104, 164, 123, 0.14);
-    --bgs-pill-hover: rgba(104, 164, 123, 0.24);
-    --bgs-line: rgba(228, 236, 230, 0.12);
-    --bgs-line-strong: rgba(228, 236, 230, 0.26);
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="nature-journal"] .bgs-bound-badge {
-    background: var(--bgs-accent);
-    color: var(--bgs-solid-ink);
-    border-color: transparent;
-  }
-  `,
-  });
-
-  // === MODULE: themes/pica-comic.js ===
-  // Tier B Theme 7: 哔咔图库 (Pica Comic) — Energetic Comic Gallery with Signature Pink Accent
-  BGS.themeEngine.register({
-    id: 'pica-comic',
-    name: '哔咔图库',
-    tier: 'makeover',
-    description: '二次元漫展画廊风 · 经典桃粉点缀与高对比深墨卡片',
-    swatch: ['#ed5c8b', '#1c1820'],
-    css: `
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pica-comic"] {
-    --bgs-radius-card: 10px;
-    --bgs-radius-ctrl: 10px;
-    --bgs-gap: 8px;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pica-comic"][data-bgs-mode="dark"] {
-    --bgs-shell-bg: #17141a;
-    --bgs-header-bg: #1f1a24;
-    --bgs-ink: #f5eef3;
-    --bgs-muted: #a99aa7;
-    --bgs-accent: #ed5c8b;
-    --bgs-solid-ink: #ffffff;
-    --bgs-card: #241e29;
-    --bgs-card-solid: #231d28;
-    --bgs-recessed: rgba(255, 255, 255, 0.06);
-    --bgs-pill: rgba(237, 92, 139, 0.14);
-    --bgs-pill-hover: rgba(237, 92, 139, 0.26);
-    --bgs-line: rgba(237, 92, 139, 0.18);
-    --bgs-line-strong: rgba(237, 92, 139, 0.42);
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pica-comic"][data-bgs-mode="light"] {
-    --bgs-shell-bg: #fdf7fa;
-    --bgs-header-bg: #ffffff;
-    --bgs-ink: #2b2128;
-    --bgs-muted: #7b6674;
-    --bgs-accent: #e04a7b;
-    --bgs-solid-ink: #ffffff;
-    --bgs-card: #ffffff;
-    --bgs-card-solid: #ffffff;
-    --bgs-recessed: #f6eaf0;
-    --bgs-pill: #fce7f0;
-    --bgs-pill-hover: #f9d4e4;
-    --bgs-line: #f1d8e4;
-    --bgs-line-strong: #e5acc5;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pica-comic"] .bgs-bound-badge {
-    background: var(--bgs-accent);
-    color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.25);
-  }
-  `,
-  });
-
-  // === MODULE: themes/ao3-archive.js ===
-  // Tier B Theme 8: AO3 归档 (AO3 Archive) — Classic Crimson Archival Index Aesthetic
-  BGS.themeEngine.register({
-    id: 'ao3-archive',
-    name: 'AO3 归档',
-    tier: 'makeover',
-    description: '经典深红归档风格 · 严谨索引排版与标签式绑定角标',
-    swatch: ['#990000', '#f7f7f7'],
-    css: `
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] {
-    --bgs-radius-card: 4px;
-    --bgs-radius-ctrl: 4px;
-    --bgs-gap: 8px;
-    font-family: "Lucida Grande", "Lucida Sans Unicode", "PingFang SC", Verdana, sans-serif;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"][data-bgs-mode="light"] {
-    --bgs-shell-bg: #f7f7f7;
-    --bgs-header-bg: #ffffff;
-    --bgs-ink: #2a2a2a;
-    --bgs-muted: #595959;
-    --bgs-accent: #990000;
-    --bgs-solid-ink: #ffffff;
-    --bgs-card: #ffffff;
-    --bgs-card-solid: #ffffff;
-    --bgs-recessed: #eeeeee;
-    --bgs-pill: #ececec;
-    --bgs-pill-hover: #dddddd;
-    --bgs-line: #cccccc;
-    --bgs-line-strong: #999999;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"][data-bgs-mode="dark"] {
-    --bgs-shell-bg: #181818;
-    --bgs-header-bg: #202020;
-    --bgs-ink: #e5e5e5;
-    --bgs-muted: #a0a0a0;
-    --bgs-accent: #b82929;
-    --bgs-solid-ink: #ffffff;
-    --bgs-card: #242424;
-    --bgs-card-solid: #222222;
-    --bgs-recessed: #2c2c2c;
-    --bgs-pill: #2c2c2c;
-    --bgs-pill-hover: #3a3a3a;
-    --bgs-line: #3a3a3a;
-    --bgs-line-strong: #5c5c5c;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bgs-studio-bar {
-    border-bottom: 2px solid var(--bgs-accent);
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list .bg_tab_button {
-    border-radius: 3px;
-  }
-
-  #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bgs-bound-badge {
-    background: var(--bgs-accent);
-    border-radius: 3px;
-    border-color: transparent;
-  }
-  `,
-  });
-
   // === MODULE: ui/studio-ui.js ===
-  // Studio Control Bar, Settings Drawer & HD Lightbox Preview
+  // Studio Control Bar, Settings Drawer (in-place switch updates) & HD Lightbox Preview
   const NATIVE_ENTRY_ID = 'bgs-native-entry-btn';
+  const NATIVE_BATCH_ID = 'bgs-native-batch-btn';
   const STUDIO_BAR_ID = 'bgs-studio-bar';
   const SETTINGS_ID = 'st-bgs-settings-overlay';
   const LIGHTBOX_ID = 'st-bgs-lightbox-overlay';
 
   let settingsOpen = false;
+  let settingsRendered = false;
   let lightboxCard = null;
   let dockExpanded = false;
 
@@ -2866,24 +3281,49 @@
   }
 
   function getModeLabel(mode) {
-    if (mode === 'light') return '日间模式';
-    if (mode === 'dark') return '夜间模式';
-    return '跟随酒馆自动';
+    if (mode === 'light') return '日间';
+    if (mode === 'dark') return '夜间';
+    return '自动';
   }
 
-  function mountNativeEntryButton() {
+  function mountNativeButtons() {
     const { doc, signal, onCleanup } = BGS.env;
     const row1 = doc.querySelector('#Backgrounds .bg-header-row-1');
     if (!row1) return;
 
+    // Icon-only batch delete button for native mode
+    let batchBtn = doc.getElementById(NATIVE_BATCH_ID);
+    if (!batchBtn) {
+      batchBtn = doc.createElement('button');
+      batchBtn.id = NATIVE_BATCH_ID;
+      batchBtn.type = 'button';
+      batchBtn.className = 'menu_button menu_button_icon';
+      batchBtn.title = '批量删除';
+      batchBtn.setAttribute('aria-label', '批量删除');
+      batchBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+      row1.appendChild(batchBtn);
+    }
+
+    batchBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        BGS.batchDelete.toggle();
+      },
+      { signal }
+    );
+
+    // Icon-only settings button for native mode
     let btn = doc.getElementById(NATIVE_ENTRY_ID);
     if (!btn) {
       btn = doc.createElement('button');
       btn.id = NATIVE_ENTRY_ID;
       btn.type = 'button';
       btn.className = 'menu_button menu_button_icon';
-      btn.title = 'BGStudio 性能与外观设置';
-      btn.innerHTML = '<i class="fa-solid fa-sliders"></i><span>优化</span>';
+      btn.title = '背景设置';
+      btn.setAttribute('aria-label', '背景设置');
+      btn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
       row1.appendChild(btn);
     }
 
@@ -2898,8 +3338,10 @@
     );
 
     onCleanup(() => {
-      const el = doc.getElementById(NATIVE_ENTRY_ID);
-      if (el) el.remove();
+      const el1 = doc.getElementById(NATIVE_ENTRY_ID);
+      if (el1) el1.remove();
+      const el2 = doc.getElementById(NATIVE_BATCH_ID);
+      if (el2) el2.remove();
     });
   }
 
@@ -2914,32 +3356,35 @@
       bar.id = STUDIO_BAR_ID;
       bar.innerHTML = `
         <div class="bgs-brand">
-          <span class="bgs-brand-title">背景画廊</span>
+          <span class="bgs-brand-title">背景</span>
           <span class="bgs-brand-tag" data-bgs-role="theme-tag"></span>
           <span class="bgs-brand-tag" data-bgs-role="bound-tag" style="display:none;"></span>
         </div>
         <div class="bgs-tool-dock" data-bgs-role="dock">
           <div class="bgs-tool-capsule" data-bgs-role="capsule">
-            <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-theme" title="快速切换皮肤">
+            <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-theme" title="切换风格">
               <i class="fa-solid fa-palette"></i>
             </button>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-mode" title="切换日夜模式">
+            <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-mode" title="日夜模式">
               <i class="fa-solid fa-circle-half-stroke"></i>
             </button>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-bound-filter" title="仅看已绑定美化的背景">
+            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-bound-filter" title="仅看已绑定">
               <i class="fa-solid fa-link"></i>
             </button>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-expand" title="展开/还原宽屏画廊">
+            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-batch" title="批量删除">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-expand" title="宽屏展开">
               <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
             </button>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="hot-reload" title="刷新并检查热更新">
+            <button type="button" class="bgs-icon-btn" data-bgs-act="hot-reload" title="刷新与更新">
               <i class="fa-solid fa-arrows-rotate"></i>
             </button>
           </div>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-dock" title="展开工具栏">
+          <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-dock" title="工具栏">
             <i class="fa-solid fa-chevron-left"></i>
           </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="open-settings" title="BGStudio 性能与外观设置">
+          <button type="button" class="bgs-icon-btn" data-bgs-act="open-settings" title="设置">
             <i class="fa-solid fa-sliders"></i>
           </button>
         </div>
@@ -2967,6 +3412,12 @@
           openSettings();
           return;
         }
+        if (act === 'toggle-batch') {
+          dockExpanded = false;
+          syncStudioBar();
+          BGS.batchDelete.toggle();
+          return;
+        }
         if (act === 'cycle-theme') {
           const themes = BGS.themeEngine.list();
           const cur = BGS.store.get('themeId');
@@ -2974,7 +3425,7 @@
           const next = themes[(idx + 1) % themes.length];
           if (next) {
             BGS.store.update({ themeId: next.id });
-            BGS.env.notify('info', `已切换皮肤：${next.name}`);
+            BGS.env.notify('info', `风格：${next.name}`);
           }
           return;
         }
@@ -2983,13 +3434,13 @@
           const cur = BGS.store.get('colorMode');
           const next = order[(order.indexOf(cur) + 1) % order.length];
           BGS.store.update({ colorMode: next });
-          BGS.env.notify('info', `配色模式：${getModeLabel(next)}`);
+          BGS.env.notify('info', `配色：${getModeLabel(next)}`);
           return;
         }
         if (act === 'toggle-bound-filter') {
           const next = !BGS.store.get('filterBoundOnly');
           BGS.store.update({ filterBoundOnly: next });
-          BGS.env.notify('info', next ? '仅显示已绑定美化的背景' : '已显示全部背景');
+          BGS.env.notify('info', next ? '仅显示已绑定' : '显示全部');
           return;
         }
         if (act === 'toggle-expand') {
@@ -3067,7 +3518,7 @@
 
     const modeBtn = bar.querySelector('[data-bgs-act="cycle-mode"]');
     if (modeBtn) {
-      modeBtn.title = `配色模式：${getModeLabel(prefs.colorMode)}`;
+      modeBtn.title = `配色：${getModeLabel(prefs.colorMode)}`;
       const icon = modeBtn.querySelector('i');
       if (icon) icon.className = getModeIcon(prefs.colorMode);
     }
@@ -3081,6 +3532,10 @@
     if (expandBtn) {
       expandBtn.classList.toggle('is-active', Boolean(prefs.expandedDrawer));
     }
+  }
+
+  function renderSwitchBtn(key, isOn, label) {
+    return `<button type="button" role="switch" aria-checked="${isOn ? 'true' : 'false'}" aria-label="${label}" class="bgs-switch ${isOn ? 'is-on' : ''}" data-bgs-toggle="${key}"></button>`;
   }
 
   function buildSettingsHtml() {
@@ -3110,38 +3565,29 @@
         .join('');
 
     return `
-      <div class="bgs-drawer-panel" role="dialog" aria-label="BGStudio 设置">
+      <div class="bgs-drawer-panel" role="dialog" aria-label="背景设置">
         <div class="bgs-drawer-head">
-          <h4><i class="fa-solid fa-panorama"></i> BGStudio 背景优化与美化</h4>
+          <h4><i class="fa-solid fa-panorama"></i> 背景设置</h4>
           <button type="button" class="bgs-icon-btn" data-bgs-set-act="close" title="关闭">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
         <div class="bgs-drawer-body">
 
-          <div class="bgs-section">
+          <div class="bgs-section ${prefs.perfEnabled ? '' : 'is-muted-section'}" data-bgs-role="perf-section">
             <div class="bgs-section-title">
-              <span>性能优化引擎（独立生效）</span>
-              <label class="bgs-switch" title="启用/关闭性能优化">
-                <input type="checkbox" data-bgs-toggle="perfEnabled" ${prefs.perfEnabled ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              <span>性能优化</span>
+              ${renderSwitchBtn('perfEnabled', prefs.perfEnabled, '性能优化')}
             </div>
             <div class="bgs-row">
               <div class="bgs-row-label">
-                <span>高清缩略图缓存（IndexedDB）</span>
-                <span class="bgs-row-sub">替换酒馆模糊的 160×90 缩略图，离屏解码缓存零卡顿</span>
+                <span>高清缩略图</span>
+                <span class="bgs-row-sub">替换原生模糊预览并本地缓存</span>
               </div>
-              <label class="bgs-switch">
-                <input type="checkbox" data-bgs-toggle="hdThumbnails" ${prefs.hdThumbnails ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              ${renderSwitchBtn('hdThumbnails', prefs.hdThumbnails, '高清缩略图')}
             </div>
             <div class="bgs-row">
-              <div class="bgs-row-label">
-                <span>缩略图清晰度</span>
-                <span class="bgs-row-sub">长边像素（560px 兼顾超清与流畅）</span>
-              </div>
+              <span>清晰度</span>
               <div class="bgs-seg">
                 ${[
                   { v: 480, l: '480px' },
@@ -3158,26 +3604,27 @@
             </div>
             <div class="bgs-row">
               <div class="bgs-row-label">
-                <span>GPU 丝滑滚动与布局隔离</span>
-                <span class="bgs-row-sub">content-visibility 自动裁剪屏幕外卡片，去除重绘卡顿</span>
+                <span>丝滑滚动</span>
+                <span class="bgs-row-sub">离屏裁剪与 GPU 隔离渲染</span>
               </div>
-              <label class="bgs-switch">
-                <input type="checkbox" data-bgs-toggle="smoothRender" ${prefs.smoothRender ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              ${renderSwitchBtn('smoothRender', prefs.smoothRender, '丝滑滚动')}
             </div>
             <div class="bgs-row">
               <div class="bgs-row-label">
-                <span>原生模式下清晰标题</span>
-                <span class="bgs-row-sub">关闭外观美化时，仍修复原生过小模糊的背景标题</span>
+                <span>极速搜索</span>
+                <span class="bgs-row-sub">消除原生搜索卡顿与重排</span>
               </div>
-              <label class="bgs-switch">
-                <input type="checkbox" data-bgs-toggle="crispNativeTitle" ${prefs.crispNativeTitle ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              ${renderSwitchBtn('fastSearch', prefs.fastSearch, '极速搜索')}
             </div>
             <div class="bgs-row">
-              <span class="bgs-row-sub" data-bgs-role="cache-stat">正在统计高清缩略图缓存...</span>
+              <div class="bgs-row-label">
+                <span>原生清晰标题</span>
+                <span class="bgs-row-sub">关闭外观时仍保持清晰字号</span>
+              </div>
+              ${renderSwitchBtn('crispNativeTitle', prefs.crispNativeTitle, '原生清晰标题')}
+            </div>
+            <div class="bgs-row">
+              <span class="bgs-row-sub" data-bgs-role="cache-stat">正在统计缓存...</span>
               <button type="button" class="bgs-action-btn" data-bgs-set-act="clear-cache">
                 <i class="fa-solid fa-broom"></i> 清空缓存
               </button>
@@ -3186,13 +3633,10 @@
 
           <div class="bgs-section ${prefs.uiEnabled ? '' : 'is-muted-section'}" data-bgs-role="ui-section">
             <div class="bgs-section-title">
-              <span>外观美化引擎（可独立关闭）</span>
-              <label class="bgs-switch" title="开启/关闭外观美化">
-                <input type="checkbox" data-bgs-toggle="uiEnabled" ${prefs.uiEnabled ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              <span>外观美化</span>
+              ${renderSwitchBtn('uiEnabled', prefs.uiEnabled, '外观美化')}
             </div>
-            <div class="bgs-row-sub">关闭后 100% 恢复酒馆原生背景抽屉外观，上方性能优化仍独立运行。</div>
+            <div class="bgs-row-sub">关闭后恢复酒馆原生外观，性能优化独立保留。</div>
 
             <div class="bgs-row">
               <span>日夜配色</span>
@@ -3210,10 +3654,10 @@
               </div>
             </div>
 
-            <div class="bgs-theme-group-label">尊重原生 · 仅微调</div>
+            <div class="bgs-theme-group-label">尊重原生</div>
             <div class="bgs-theme-grid">${renderThemeCards(nativeThemes)}</div>
 
-            <div class="bgs-theme-group-label">整体大改造 · 多风格画廊</div>
+            <div class="bgs-theme-group-label">整体改造</div>
             <div class="bgs-theme-grid">${renderThemeCards(makeoverThemes)}</div>
 
             <div class="bgs-row">
@@ -3238,9 +3682,9 @@
               <span>标题显示</span>
               <div class="bgs-seg">
                 ${[
-                  { v: 'always', l: '常驻清晰' },
-                  { v: 'hover', l: '悬停显示' },
-                  { v: 'clean', l: '纯净无字' },
+                  { v: 'always', l: '常驻' },
+                  { v: 'hover', l: '悬停' },
+                  { v: 'clean', l: '隐藏' },
                 ]
                   .map(
                     (o) =>
@@ -3251,35 +3695,26 @@
             </div>
 
             <div class="bgs-row">
-              <div class="bgs-row-label">
-                <span>显示已绑定美化角标</span>
-                <span class="bgs-row-sub">自动读取美化管理 (window.themeManager) 的背景绑定</span>
-              </div>
-              <label class="bgs-switch">
-                <input type="checkbox" data-bgs-toggle="showBoundBadges" ${prefs.showBoundBadges ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              <span>美化绑定角标</span>
+              ${renderSwitchBtn('showBoundBadges', prefs.showBoundBadges, '美化绑定角标')}
             </div>
 
             <div class="bgs-row">
               <span>隐藏滚动条</span>
-              <label class="bgs-switch">
-                <input type="checkbox" data-bgs-toggle="hideScrollbar" ${prefs.hideScrollbar ? 'checked' : ''} />
-                <span class="bgs-switch-track"></span>
-              </label>
+              ${renderSwitchBtn('hideScrollbar', prefs.hideScrollbar, '隐藏滚动条')}
             </div>
           </div>
 
           <div class="bgs-section">
             <div class="bgs-section-title">
-              <span>美化管理联动 & 远程热更新</span>
-              <span class="bgs-status-pill">
+              <span>联动与更新</span>
+              <span class="bgs-status-pill" data-bgs-role="tm-status">
                 <span class="bgs-status-dot ${tmConnected ? 'is-ok' : ''}"></span>
-                ${tmConnected ? `已联动 (${boundCount} 张绑定)` : '未检测到美化管理'}
+                ${tmConnected ? `已联动 · ${boundCount} 张` : '未检测到美化管理'}
               </span>
             </div>
             <div class="bgs-row">
-              <span class="bgs-row-sub">当前版本：v${escapeHtml(BGS.VERSION)} (${escapeHtml(BGS.BUILD_HASH.slice(0, 7))})</span>
+              <span class="bgs-row-sub">v${escapeHtml(BGS.VERSION)} · ${escapeHtml(BGS.BUILD_HASH.slice(0, 7))}</span>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="bgs-action-btn" data-bgs-set-act="hot-reload">
                   <i class="fa-solid fa-arrows-rotate"></i> 热更新
@@ -3294,6 +3729,48 @@
         </div>
       </div>
     `;
+  }
+
+  // In-place sync of all controls without rebuilding innerHTML (zero flicker, zero scroll jump)
+  function syncSettingsControls() {
+    const { doc } = BGS.env;
+    const overlay = doc.getElementById(SETTINGS_ID);
+    if (!overlay || !settingsRendered) return;
+
+    const prefs = BGS.store.get();
+    overlay.setAttribute('data-bgs-scrollbar', prefs.hideScrollbar ? 'hidden' : 'visible');
+
+    overlay.querySelectorAll('[data-bgs-toggle]').forEach((btn) => {
+      const key = btn.getAttribute('data-bgs-toggle');
+      const on = Boolean(prefs[key]);
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-checked', String(on));
+    });
+
+    overlay.querySelectorAll('[data-bgs-pref]').forEach((btn) => {
+      const key = btn.getAttribute('data-bgs-pref');
+      const rawVal = btn.getAttribute('data-bgs-val');
+      const val = btn.getAttribute('data-bgs-type') === 'num' ? Number(rawVal) : rawVal;
+      btn.classList.toggle('is-active', prefs[key] === val);
+    });
+
+    overlay.querySelectorAll('[data-bgs-theme-pick]').forEach((card) => {
+      const id = card.getAttribute('data-bgs-theme-pick');
+      card.classList.toggle('is-active', prefs.themeId === id);
+    });
+
+    const perfSec = overlay.querySelector('[data-bgs-role="perf-section"]');
+    if (perfSec) perfSec.classList.toggle('is-muted-section', !prefs.perfEnabled);
+
+    const uiSec = overlay.querySelector('[data-bgs-role="ui-section"]');
+    if (uiSec) uiSec.classList.toggle('is-muted-section', !prefs.uiEnabled);
+
+    const tmEl = overlay.querySelector('[data-bgs-role="tm-status"]');
+    if (tmEl) {
+      const ok = BGS.tmBridge.isConnected();
+      const count = BGS.tmBridge.getBoundCount();
+      tmEl.innerHTML = `<span class="bgs-status-dot ${ok ? 'is-ok' : ''}"></span>${ok ? `已联动 · ${count} 张` : '未检测到美化管理'}`;
+    }
   }
 
   function mountSettingsOverlay() {
@@ -3314,14 +3791,28 @@
           return;
         }
 
+        // 1. Switch button toggle
+        const toggleBtn = e.target.closest('[data-bgs-toggle]');
+        if (toggleBtn) {
+          e.preventDefault();
+          const key = toggleBtn.getAttribute('data-bgs-toggle');
+          if (key) {
+            const next = !BGS.store.get(key);
+            BGS.store.update({ [key]: next });
+          }
+          return;
+        }
+
+        // 2. Action buttons
         const actBtn = e.target.closest('[data-bgs-set-act]');
         if (actBtn) {
+          e.preventDefault();
           const act = actBtn.getAttribute('data-bgs-set-act');
           if (act === 'close') {
             closeSettings();
           } else if (act === 'clear-cache') {
             await BGS.perf.clearThumbCache();
-            BGS.env.notify('success', '已清空高清缩略图缓存，将按需重新生成');
+            BGS.env.notify('success', '已清空缩略图缓存');
             updateCacheStat();
           } else if (act === 'hot-reload') {
             await BGS.hotReload.reloadNow({ silentIfLatest: false });
@@ -3332,31 +3823,24 @@
           return;
         }
 
+        // 3. Theme picker
         const themeCard = e.target.closest('[data-bgs-theme-pick]');
         if (themeCard) {
+          e.preventDefault();
           const id = themeCard.getAttribute('data-bgs-theme-pick');
           if (id) BGS.store.update({ themeId: id, uiEnabled: true });
           return;
         }
 
+        // 4. Segmented preference buttons
         const prefBtn = e.target.closest('[data-bgs-pref]');
         if (prefBtn) {
+          e.preventDefault();
           const key = prefBtn.getAttribute('data-bgs-pref');
           const rawVal = prefBtn.getAttribute('data-bgs-val');
           const val = prefBtn.getAttribute('data-bgs-type') === 'num' ? Number(rawVal) : rawVal;
           if (key) BGS.store.update({ [key]: val });
         }
-      },
-      { signal }
-    );
-
-    overlay.addEventListener(
-      'change',
-      (e) => {
-        const input = e.target.closest('[data-bgs-toggle]');
-        if (!input) return;
-        const key = input.getAttribute('data-bgs-toggle');
-        if (key) BGS.store.update({ [key]: Boolean(input.checked) });
       },
       { signal }
     );
@@ -3372,19 +3856,7 @@
     const el = doc.querySelector(`#${SETTINGS_ID} [data-bgs-role="cache-stat"]`);
     if (!el) return;
     const count = await BGS.perf.getCacheCount();
-    el.textContent = `已缓存 ${count} 张高清缩略图`;
-  }
-
-  function renderSettingsBody() {
-    const { doc } = BGS.env;
-    const overlay = doc.getElementById(SETTINGS_ID);
-    if (!overlay) return;
-    const prevScroll = overlay.querySelector('.bgs-drawer-body')?.scrollTop || 0;
-    overlay.setAttribute('data-bgs-scrollbar', BGS.store.get('hideScrollbar') ? 'hidden' : 'visible');
-    overlay.innerHTML = buildSettingsHtml();
-    const body = overlay.querySelector('.bgs-drawer-body');
-    if (body && prevScroll) body.scrollTop = prevScroll;
-    updateCacheStat();
+    el.textContent = `已缓存 ${count} 张`;
   }
 
   function openSettings() {
@@ -3392,7 +3864,12 @@
     const overlay = doc.getElementById(SETTINGS_ID);
     if (!overlay) return;
     settingsOpen = true;
-    renderSettingsBody();
+    if (!settingsRendered) {
+      overlay.innerHTML = buildSettingsHtml();
+      settingsRendered = true;
+    }
+    syncSettingsControls();
+    updateCacheStat();
     void overlay.offsetWidth;
     overlay.classList.add('is-open');
   }
@@ -3422,7 +3899,7 @@
           </div>
           <div class="bgs-lb-actions">
             <button type="button" class="bgs-lb-btn is-primary" data-bgs-lb-act="apply">
-              <i class="fa-solid fa-check"></i> 设为当前背景
+              <i class="fa-solid fa-check"></i> 设为背景
             </button>
             <button type="button" class="bgs-lb-btn" data-bgs-lb-act="close">
               <i class="fa-solid fa-xmark"></i> 关闭
@@ -3444,7 +3921,6 @@
         if (e.target.closest('[data-bgs-lb-act="apply"]')) {
           const card = lightboxCard;
           closeLightbox();
-          // Use native el.click() so both ST and 美化管理 (bgBinding.ts) capture phase receive it!
           if (card && card.isConnected) {
             card.click();
           }
@@ -3453,7 +3929,6 @@
       { signal }
     );
 
-    // Delegate .bgs-preview-btn clicks inside #Backgrounds
     const drawer = doc.getElementById('Backgrounds');
     if (drawer) {
       drawer.addEventListener(
@@ -3504,10 +3979,10 @@
 
     const title = card.getAttribute('title') || bgfile;
     const boundThemes = BGS.tmBridge.getThemesForBg(bgfile);
-    const boundText = boundThemes.length ? ` · 已绑定美化：${boundThemes.join('、')}` : '';
+    const boundText = boundThemes.length ? ` · 已绑定：${boundThemes.join('、')}` : '';
 
     if (nameEl) nameEl.textContent = title;
-    if (subEl) subEl.textContent = `加载原图中...${boundText}`;
+    if (subEl) subEl.textContent = `加载中...${boundText}`;
 
     if (img) {
       img.onload = () => {
@@ -3533,19 +4008,19 @@
   }
 
   function init() {
-    mountNativeEntryButton();
+    mountNativeButtons();
     mountStudioBar();
     mountSettingsOverlay();
     mountLightbox();
 
     BGS.store.subscribe(() => {
       syncStudioBar();
-      if (settingsOpen) renderSettingsBody();
+      syncSettingsControls();
     });
 
     BGS.tmBridge.subscribe(() => {
       syncStudioBar();
-      if (settingsOpen) renderSettingsBody();
+      syncSettingsControls();
     });
   }
 
@@ -3600,7 +4075,10 @@
     // 4. Initialize Theme Engine (respects uiEnabled === false -> 100% native ST appearance)
     BGS.themeEngine.init();
 
-    // 5. Mount Studio Toolbar, Settings Drawer & HD Lightbox
+    // 5. Initialize Batch Delete Engine (Global & Chat backgrounds)
+    BGS.batchDelete.init();
+
+    // 6. Mount Studio Toolbar, Settings Drawer & HD Lightbox
     BGS.studioUi.init();
 
     // Expose lightweight public API on host for debugging / integration

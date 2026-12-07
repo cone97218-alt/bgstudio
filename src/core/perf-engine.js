@@ -425,6 +425,82 @@ async function clearThumbCache() {
   scanAllCards();
 }
 
+function evictThumbCache(bgfile, isCustom) {
+  const { host, thumbDb } = BGS.env;
+  for (const edge of [480, 560, 720]) {
+    const key = makeThumbCacheKey(bgfile, isCustom, edge);
+    if (memBlobUrls.has(key)) {
+      try { (host.URL || URL).revokeObjectURL(memBlobUrls.get(key)); } catch {}
+      memBlobUrls.delete(key);
+    }
+    thumbDb.del(key).catch(() => {});
+  }
+}
+
+// Zero-reflow instant search filter (replaces ST's jQuery .toggle() layout thrash)
+function applyFastSearch(rawQuery) {
+  const { doc } = BGS.env;
+  const q = String(rawQuery || '').trim().toLowerCase();
+  const containers = [
+    doc.getElementById('bg_menu_content'),
+    doc.getElementById('bg_custom_content'),
+  ].filter(Boolean);
+
+  for (const container of containers) {
+    const cards = container.querySelectorAll('.bg_example');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (!q) {
+        card.classList.remove('bgs-search-hidden');
+        continue;
+      }
+      let hay = card.dataset.bgsSearchKey;
+      if (!hay) {
+        hay = `${card.getAttribute('title') || ''} ${card.getAttribute('bgfile') || ''}`.toLowerCase();
+        card.dataset.bgsSearchKey = hay;
+      }
+      card.classList.toggle('bgs-search-hidden', !hay.includes(q));
+    }
+  }
+
+  const folderGrid = doc.getElementById('bg_folder_grid');
+  if (folderGrid) {
+    const tiles = folderGrid.querySelectorAll('.bg_folder_tile:not(.bg_new_folder_tile)');
+    for (let i = 0; i < tiles.length; i++) {
+      const tile = tiles[i];
+      if (!q) {
+        tile.classList.remove('bgs-search-hidden');
+        continue;
+      }
+      const name = (tile.querySelector('.bg_folder_tile_name')?.textContent || '').toLowerCase();
+      tile.classList.toggle('bgs-search-hidden', !name.includes(q));
+    }
+  }
+}
+
+function initFastSearch() {
+  const { doc, signal, onCleanup } = BGS.env;
+  const input = doc.getElementById('bg-filter');
+  if (!input) return;
+
+  input.addEventListener(
+    'input',
+    (e) => {
+      const prefs = BGS.store.get();
+      if (!prefs.perfEnabled || !prefs.fastSearch) return;
+      e.stopImmediatePropagation();
+      applyFastSearch(input.value);
+    },
+    { capture: true, signal }
+  );
+
+  onCleanup(() => {
+    doc.querySelectorAll('#Backgrounds .bgs-search-hidden').forEach((el) => {
+      el.classList.remove('bgs-search-hidden');
+    });
+  });
+}
+
 async function getCacheCount() {
   return BGS.env.thumbDb.count();
 }
@@ -435,6 +511,7 @@ function init() {
 
   applyPerfAttributes();
   setupObservers();
+  initFastSearch();
   scanAllCards();
 
   // Re-scan when #Backgrounds drawer opens
@@ -490,6 +567,7 @@ BGS.perf = {
   init,
   scanAllCards,
   clearThumbCache,
+  evictThumbCache,
   getCacheCount,
   getFullBgUrl,
 };

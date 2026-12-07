@@ -17,6 +17,7 @@ const MODULE_ORDER = [
   'core/hot-reload.js',
   'core/theme-manager-bridge.js',
   'core/perf-engine.js',
+  'core/batch-delete.js',
   'ui/perf-styles.js',
   'ui/base-styles.js',
   'ui/theme-engine.js',
@@ -26,9 +27,6 @@ const MODULE_ORDER = [
   'themes/xiaohongshu.js',
   'themes/paper-journal.js',
   'themes/x-timeline.js',
-  'themes/nature-journal.js',
-  'themes/pica-comic.js',
-  'themes/ao3-archive.js',
   'ui/studio-ui.js',
   'index.js',
 ];
@@ -102,10 +100,10 @@ ${body}
     const loaderJson = {
       type: 'script',
       enabled: true,
-      name: 'ST背景抽屉优化与美化 (BGStudio · 远程热加载)',
+      name: '背景优化与美化',
       id: 'st-bgstudio-remote-loader-v1',
       content: loaderCode,
-      info: '自动从 GitHub (cone97218-alt/bgstudio) 远程拉取并实时热加载。提供独立的高清缩略图缓存与丝滑滚动性能优化，以及原生微调 / 多套整体大改造皮肤（可独立关闭外观仅保留性能优化），并完整兼容美化管理（bgBinding / window.themeManager）。',
+      info: '背景抽屉性能优化、高清缩略图、批量删除与多风格外观，支持远程热更新。',
       button: {
         enabled: false,
         buttons: [],

@@ -132,11 +132,12 @@ const BASE_CSS = `
 }
 
 /* === Base Makeover Surface Overrides when uiEnabled === true === */
+#Backgrounds.drawer-content[data-bgs-ui="on"],
 #Backgrounds[data-bgs-ui="on"] {
   --bgs-radius-card: 10px;
   --bgs-radius-ctrl: 8px;
   --bgs-gap: 8px;
-  background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96));
+  background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96)) !important;
   color: var(--bgs-ink, var(--SmartThemeBodyColor));
 }
 
@@ -449,58 +450,108 @@ const BASE_CSS = `
   line-height: 1.35;
 }
 
-/* Custom Capsule Toggle Switch (blocks ST global checkbox::before) */
+/* Pure Button Switch (100% immune to ST global checkbox CSS) */
 .bgs-switch {
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: 40px;
-  height: 22px;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.36);
   flex-shrink: 0;
   cursor: pointer;
-}
-
-.bgs-switch input {
-  opacity: 0 !important;
-  width: 0 !important;
-  height: 0 !important;
-  margin: 0 !important;
-  position: absolute;
-}
-
-.bgs-switch input::before,
-.bgs-switch input:checked::before {
-  content: none !important;
-  display: none !important;
-}
-
-.bgs-switch-track {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: rgba(128, 128, 128, 0.35);
   transition: background-color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.bgs-switch-track::after {
+.bgs-switch::after {
   content: "";
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform 0.16s cubic-bezier(0.2, 0.85, 0.3, 1);
+  pointer-events: none;
 }
 
-.bgs-switch input:checked + .bgs-switch-track {
-  background: var(--SmartThemeQuoteColor, #4f8ef7);
+.bgs-switch.is-on {
+  background: #3b82f6;
 }
 
-.bgs-switch input:checked + .bgs-switch-track::after {
+.bgs-switch.is-on::after {
   transform: translate3d(18px, 0, 0);
+}
+
+/* Built-in Confirm Dialog */
+#st-bgs-confirm-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 99995 !important;
+  background: rgba(0, 0, 0, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+#st-bgs-confirm-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bgs-confirm-box {
+  width: min(360px, 92vw);
+  padding: 18px;
+  border-radius: 14px;
+  background: rgb(from var(--SmartThemeChatTintColor, #1a1a20) r g b / 0.99);
+  color: var(--SmartThemeBodyColor, #f1f1f1);
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bgs-confirm-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bgs-confirm-msg {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.bgs-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.bgs-action-btn.is-danger {
+  background: #dc2626;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.bgs-action-btn.is-danger:hover {
+  background: #b91c1c;
 }
 
 /* Segmented Pills */
