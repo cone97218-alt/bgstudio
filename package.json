@@ -1,0 +1,14 @@
+{
+  "name": "st-bgstudio",
+  "version": "1.0.0",
+  "description": "High-performance HD background drawer optimizer & multi-theme gallery studio for SillyTavern via Tavern Helper",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cone97218-alt/bgstudio.git"
+  },
+  "license": "MIT"
+}
