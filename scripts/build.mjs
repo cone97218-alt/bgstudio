@@ -50,7 +50,7 @@ function build() {
       throw new Error(`Missing source module: ${rel}`);
     }
     const code = fs.readFileSync(fullPath, 'utf8').trim();
-    chunks.push(`  // === MODULE: ${rel} ===\n${indent(code, 2)}`);
+    chunks.push(`  // === MODULE: ${rel} ===\n  {\n${indent(code, 4)}\n  }`);
   }
 
   const buildTime = new Date().toISOString();
