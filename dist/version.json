@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
-  "buildHash": "9c5d8bf76a",
-  "buildTime": "2026-12-08T00:50:48.544Z",
+  "version": "1.2.0",
+  "buildHash": "f7e45efe95",
+  "buildTime": "2026-12-08T02:38:54.468Z",
   "bundle": "dist/bgstudio.bundle.js",
-  "size": 135373
+  "size": 155647
 }

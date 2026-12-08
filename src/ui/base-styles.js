@@ -1,4 +1,5 @@
-// Base Appearance Styles + Settings Drawer + HD Lightbox Modal (SmartTheme-adaptive & Mobile-first)
+// Base appearance layer: shell / header / tabs / grid / card / title + settings & lightbox UI.
+// Everything is scoped to #Backgrounds[data-bgs-ui="on"] so the native look returns 100% when Appearance is OFF.
 const BASE_STYLE_ID = 'st-bgs-base-style';
 
 const BASE_CSS = `
@@ -10,202 +11,112 @@ const BASE_CSS = `
   font-weight: 400 !important;
 }
 
-/* === Studio Top Toolbar (mounted inside #bg-header-fixed when uiEnabled === true) === */
-#bgs-studio-bar {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px 8px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  box-sizing: border-box;
-  position: relative;
-}
-
-#Backgrounds[data-bgs-ui="on"] #bgs-studio-bar {
-  display: flex;
-}
-
-.bgs-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.bgs-brand-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--bgs-ink, var(--SmartThemeBodyColor));
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bgs-brand-tag {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--bgs-pill, rgba(255, 255, 255, 0.09));
-  color: var(--bgs-muted, var(--SmartThemeBodyColor));
-  border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-/* Pure GPU Floating Collapsible Toolbar Capsule (zero reflow) */
-.bgs-tool-dock {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.bgs-tool-capsule {
-  position: absolute;
-  right: calc(100% + 6px);
-  top: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 5px;
-  border-radius: 999px;
-  background: var(--bgs-card-solid, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96));
-  border: 1px solid var(--bgs-line-strong, var(--SmartThemeBorderColor));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-  z-index: 30;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate3d(10px, -50%, 0) scale(0.92);
-  transform-origin: right center;
-  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.13s ease;
-}
-
-.bgs-tool-dock.is-expanded .bgs-tool-capsule {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate3d(0, -50%, 0) scale(1);
-}
-
-.bgs-icon-btn {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  margin: 0;
-  border-radius: 999px;
-  border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  background: var(--bgs-pill, rgba(255, 255, 255, 0.08));
-  color: var(--bgs-ink, var(--SmartThemeBodyColor));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12.5px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
-}
-
-.bgs-icon-btn:hover {
-  background: var(--bgs-pill-hover, rgba(255, 255, 255, 0.15));
-  border-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
-}
-
-.bgs-icon-btn.is-active {
-  background: var(--bgs-accent, var(--SmartThemeQuoteColor));
-  color: var(--bgs-solid-ink, #ffffff);
-  border-color: transparent;
-}
-
-.bgs-icon-btn.is-spinning i {
-  animation: bgs-spin 0.75s linear infinite;
-}
-
-@keyframes bgs-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* === Base Makeover Surface Overrides when uiEnabled === true === */
-#Backgrounds.drawer-content[data-bgs-ui="on"],
+/* ============================================================
+   Shell
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"] {
-  --bgs-radius-card: 10px;
-  --bgs-radius-ctrl: 8px;
-  --bgs-gap: 8px;
-  background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96)) !important;
-  color: var(--bgs-ink, var(--SmartThemeBodyColor));
+  --bgs-radius-card: 8px;
+  --bgs-radius-ctrl: 6px;
+  --bgs-gap: 6px;
+  --bgs-ink: var(--SmartThemeBodyColor);
+  --bgs-muted: var(--SmartThemeEmColor, var(--SmartThemeBodyColor));
+  --bgs-accent: var(--SmartThemeQuoteColor);
+  --bgs-solid-ink: #ffffff;
+  --bgs-line: var(--SmartThemeBorderColor);
+  --bgs-line-strong: var(--SmartThemeBorderColor);
+  --bgs-surface: var(--SmartThemeBlurTintColor);
+  --bgs-header: var(--SmartThemeBlurTintColor);
+  --bgs-card: transparent;
+  --bgs-recessed: rgba(128, 128, 128, 0.14);
+  --bgs-pill: rgba(128, 128, 128, 0.14);
+  --bgs-pill-hover: rgba(128, 128, 128, 0.26);
+  --bgs-title-h: 0px;
+  color: var(--bgs-ink);
+  background-color: var(--bgs-surface) !important;
 }
 
-#Backgrounds[data-bgs-ui="on"][data-bgs-expanded="1"] {
-  width: min(1180px, 96vw) !important;
-  max-width: 96vw !important;
-  height: min(88dvh, 920px) !important;
-  max-height: 90dvh !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45) !important;
-}
-
+/* ============================================================
+   Header: keep the native single-action-row but never let it overflow
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"] #bg-header-fixed {
-  background-color: var(--bgs-header-bg, var(--bgs-shell-bg, var(--SmartThemeBlurTintColor)));
-  border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  padding: 8px 12px 10px;
+  background-color: var(--bgs-header);
+  border-bottom: 1px solid var(--bgs-line);
+  padding: 6px 8px 7px;
 }
 
-#Backgrounds[data-bgs-ui="on"] .bg-header-row-1 h3 {
-  display: none;
-}
-
-#Backgrounds[data-bgs-ui="on"] .bg-header-row-1 {
+#Backgrounds[data-bgs-ui="on"] .bg-header-row-1,
+#Backgrounds[data-bgs-ui="on"] .bg-header-row-2 {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 6px;
+  row-gap: 6px;
+  width: 100%;
 }
 
 #Backgrounds[data-bgs-ui="on"] .bg-header-row-2 {
-  align-items: center;
-  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+#Backgrounds[data-bgs-ui="on"] .bg-header-row-1 h3 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  white-space: nowrap;
+}
+
+#Backgrounds[data-bgs-ui="on"] .bg-header-row-1 .menu_button {
+  margin: 0;
+  min-height: 28px;
+  border-radius: var(--bgs-radius-ctrl);
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg-filter,
 #Backgrounds[data-bgs-ui="on"] #bg-sort,
 #Backgrounds[data-bgs-ui="on"] #background_fitting {
-  background: var(--bgs-recessed, rgba(255, 255, 255, 0.06));
-  color: var(--bgs-ink, var(--SmartThemeBodyColor));
-  border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+  background-color: var(--bgs-recessed);
+  color: var(--bgs-ink);
+  border: 1px solid var(--bgs-line);
   border-radius: var(--bgs-radius-ctrl);
-  padding: 5px 10px;
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
   font-size: 12.5px;
-  height: 32px;
   box-sizing: border-box;
+  margin: 0;
 }
 
-#Backgrounds[data-bgs-ui="on"] #bg-header-fixed .menu_button,
-#Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button,
-#Backgrounds[data-bgs-ui="on"] #bg_back_to_folders {
-  background: var(--bgs-pill, rgba(255, 255, 255, 0.08));
-  color: var(--bgs-ink, var(--SmartThemeBodyColor));
-  border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  border-radius: var(--bgs-radius-ctrl);
-  padding: 5px 10px;
-  font-size: 12px;
-  min-height: 30px;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+#Backgrounds[data-bgs-ui="on"] #bg-filter {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 80px;
 }
 
-#Backgrounds[data-bgs-ui="on"] #bg-header-fixed .menu_button:hover,
-#Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button:hover {
-  background: var(--bgs-pill-hover, rgba(255, 255, 255, 0.15));
-  border-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
+#Backgrounds[data-bgs-ui="on"] #bg-sort {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 6.5em;
 }
 
+/* Our two icon buttons live at the end of row 1 and must look native */
+#Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn,
+#Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-width: 30px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+/* ============================================================
+   Tabs
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"] #bg_tabs {
   background: transparent;
   padding: 0;
@@ -214,101 +125,156 @@ const BASE_CSS = `
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list {
   margin: 0;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--bgs-line);
   align-items: center;
   gap: 6px;
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button {
-  min-width: 72px;
+  min-width: 76px;
   border-radius: 999px;
-  background: var(--bgs-pill, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+  background: var(--bgs-pill);
+  border: 1px solid var(--bgs-line);
   opacity: 1;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+#Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button:hover {
+  background: var(--bgs-pill-hover);
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button a {
-  color: var(--bgs-muted, var(--SmartThemeBodyColor));
+  color: var(--bgs-muted);
   font-size: 12.5px;
   font-weight: 600;
   padding: 4px 12px;
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
-  background: var(--bgs-accent, var(--SmartThemeQuoteColor));
+  background: var(--bgs-accent);
   border-color: transparent;
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
-  color: var(--bgs-solid-ink, #ffffff);
+  color: var(--bgs-solid-ink);
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls {
-  right: 12px;
+  right: 8px;
+}
+
+#Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button {
+  margin: 0;
+  height: 26px;
+  min-height: 26px;
+  border-radius: var(--bgs-radius-ctrl);
+  background: var(--bgs-pill);
+  border: 1px solid var(--bgs-line);
 }
 
 #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tab_panel {
-  padding: 12px;
+  padding: 8px;
 }
 
+/* ============================================================
+   Grid
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"] #bg_menu_content,
 #Backgrounds[data-bgs-ui="on"] #bg_custom_content {
-  gap: var(--bgs-gap, 8px);
+  gap: var(--bgs-gap);
 }
 
 #Backgrounds[data-bgs-ui="on"] .bg_folder_grid.bg_list {
-  gap: var(--bgs-gap, 8px);
-  margin-bottom: 12px;
+  gap: var(--bgs-gap);
+  margin-bottom: 10px;
 }
 
-/* Card Aspect Ratio presets */
+#Backgrounds[data-bgs-ui="on"] .bg_folder_breadcrumb {
+  padding: 2px 0 6px;
+}
+
+/* ============================================================
+   Card
+   ============================================================ */
+#Backgrounds[data-bgs-ui="on"] .bg_example,
+#Backgrounds[data-bgs-ui="on"] .bg_folder_tile {
+  border-radius: var(--bgs-radius-card);
+  outline: 1px solid var(--bgs-line);
+  outline-offset: -1px;
+  background-color: var(--bgs-card);
+  box-shadow: none;
+  transition: outline-color 0.14s ease, transform 0.14s ease;
+}
+
+#Backgrounds[data-bgs-ui="on"] .bg_example:hover {
+  outline-color: var(--bgs-line-strong);
+}
+
+#Backgrounds[data-bgs-ui="on"] .bg_example.selected-background {
+  outline: 2px solid var(--bgs-accent);
+  outline-offset: -1px;
+}
+
+#Backgrounds[data-bgs-ui="on"] .bg_example.locked-background {
+  outline: 2px solid #eab308;
+  outline-offset: -1px;
+}
+
+/* Native check mark on the selected card -> small badge instead of a bare glyph */
+#Backgrounds[data-bgs-ui="on"] .bg_example.selected-background::before {
+  content: "\\f00c";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  z-index: 5;
+  width: 17px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  border-radius: 50%;
+  color: var(--bgs-solid-ink);
+  background: var(--bgs-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+/* Folder tile */
+#Backgrounds[data-bgs-ui="on"] .bg_folder_tile_overlay {
+  border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+  font-size: 11.5px;
+}
+
+/* ============================================================
+   Card ratio presets
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="16/9"] .bg_example { aspect-ratio: 16 / 9 !important; }
 #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="4/3"] .bg_example { aspect-ratio: 4 / 3 !important; }
 #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="1/1"] .bg_example { aspect-ratio: 1 / 1 !important; }
 #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="3/4"] .bg_example { aspect-ratio: 3 / 4 !important; }
 
-/* Card Base Polish */
-#Backgrounds[data-bgs-ui="on"] .bg_example {
-  border-radius: var(--bgs-radius-card);
-  outline: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  outline-offset: 0;
-  background-color: var(--bgs-card, rgba(24, 24, 28, 0.9));
-  transition: transform 0.16s ease, outline-color 0.16s ease;
-}
-
-#Backgrounds[data-bgs-ui="on"] .bg_example:hover {
-  outline-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
-}
-
-#Backgrounds[data-bgs-ui="on"] .bg_example.selected-background {
-  outline: 2px solid var(--bgs-accent, #ffffff);
-  outline-offset: 0;
-}
-
-#Backgrounds[data-bgs-ui="on"] .bg_example.locked-background {
-  outline: 2px solid #eab308;
-  outline-offset: 0;
-}
-
-#Backgrounds[data-bgs-ui="on"] .bg_folder_tile {
-  border-radius: var(--bgs-radius-card);
-  outline: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-  outline-offset: 0;
-  background-color: var(--bgs-card, rgba(24, 24, 28, 0.9));
-}
-
-/* Title Display Modes */
+/* ============================================================
+   Title (overlay mode: the ST default structure, title lives inside .thumbnail-clipper)
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"] .bg_example .BGSampleTitle {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  line-height: 1.35;
-  padding: 16px 8px 6px;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.78) 100%);
-  color: #f6f6f6;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-  border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  padding: 14px 8px 5px;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 60%);
+  color: #f7f7f7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+  transition: opacity 0.14s ease;
 }
 
 #Backgrounds[data-bgs-ui="on"][data-bgs-titles="always"] .bg_example .BGSampleTitle {
@@ -329,7 +295,83 @@ const BASE_CSS = `
   pointer-events: none;
 }
 
-/* Optional Hidden Scrollbar */
+/* ============================================================
+   Caption layout  (data-bgs-layout="caption")
+   The engine moves .BGSampleTitle out of .thumbnail-clipper so the title
+   becomes a real caption block under the image instead of an overlay.
+   ============================================================ */
+#Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example {
+  --bgs-title-h: 34px;
+  aspect-ratio: auto !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bgs-card-solid, var(--bgs-card));
+}
+
+#Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example .thumbnail-clipper {
+  position: relative;
+  inset: auto;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: var(--bgs-thumb-ratio, 4 / 3);
+  border-radius: var(--bgs-radius-card) var(--bgs-radius-card) 0 0;
+}
+
+#Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example .BGSampleTitle {
+  position: static;
+  opacity: 1 !important;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  min-height: var(--bgs-title-h);
+  padding: 6px 9px 7px;
+  background: none;
+  color: var(--bgs-ink);
+  text-shadow: none;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+}
+
+#Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"][data-bgs-titles="clean"] .bg_example .BGSampleTitle {
+  display: none;
+}
+
+#Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example.selected-background::before {
+  background: var(--bgs-accent);
+}
+
+/* The floating preview button is merged into the native .jg-menu row instead of
+   floating over the artwork, so no extra chrome is needed here. */
+#Backgrounds[data-bgs-ui="on"] .bgs-preview-btn {
+  width: 24px;
+  height: 24px;
+  padding: 5px;
+  font-size: 1.05em;
+  border-radius: 5px;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+#Backgrounds[data-bgs-ui="on"] .bgs-preview-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ============================================================
+   Optional hidden scrollbar
+   ============================================================ */
 #Backgrounds[data-bgs-ui="on"][data-bgs-scrollbar="hidden"] #bg_tabs .bg_tab_panel,
 #st-bgs-settings-overlay[data-bgs-scrollbar="hidden"] .bgs-drawer-body {
   scrollbar-width: none !important;
@@ -340,7 +382,9 @@ const BASE_CSS = `
   display: none !important;
 }
 
-/* === Settings Overlay & Slide-Over Drawer (Anti-Bubbling, 100dvh locked) === */
+/* ============================================================
+   Settings slide-over
+   ============================================================ */
 #st-bgs-settings-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -399,6 +443,29 @@ const BASE_CSS = `
   gap: 8px;
 }
 
+/* Square icon button used by the settings header */
+.bgs-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+  background: rgba(128, 128, 128, 0.14);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.bgs-icon-btn:hover {
+  background: rgba(128, 128, 128, 0.26);
+}
+
 .bgs-drawer-body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -450,7 +517,6 @@ const BASE_CSS = `
   line-height: 1.35;
 }
 
-/* Pure Button Switch (100% immune to ST global checkbox CSS) */
 .bgs-switch {
   position: relative;
   display: inline-flex;
@@ -490,7 +556,7 @@ const BASE_CSS = `
   transform: translate3d(18px, 0, 0);
 }
 
-/* Built-in Confirm Dialog */
+/* Confirm dialog */
 #st-bgs-confirm-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -554,7 +620,7 @@ const BASE_CSS = `
   background: #b91c1c;
 }
 
-/* Segmented Pills */
+/* Segmented pills */
 .bgs-seg {
   display: inline-flex;
   gap: 4px;
@@ -587,7 +653,7 @@ const BASE_CSS = `
   opacity: 1;
 }
 
-/* Theme Picker Grid */
+/* Theme picker */
 .bgs-theme-group-label {
   font-size: 11px;
   font-weight: 700;
@@ -612,7 +678,7 @@ const BASE_CSS = `
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .bgs-theme-card:hover {
@@ -663,6 +729,21 @@ const BASE_CSS = `
   overflow: hidden;
 }
 
+.bgs-theme-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.2);
+  opacity: 0.8;
+  align-self: flex-start;
+}
+
 .bgs-action-btn {
   display: inline-flex;
   align-items: center;
@@ -708,7 +789,9 @@ const BASE_CSS = `
   opacity: 0.52;
 }
 
-/* === HD Lightbox Preview Modal === */
+/* ============================================================
+   HD Lightbox
+   ============================================================ */
 #st-bgs-lightbox-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -814,10 +897,10 @@ const BASE_CSS = `
 
 @media (max-width: 720px) {
   #Backgrounds[data-bgs-ui="on"] #bg-header-fixed {
-    padding: 6px 8px 8px;
+    padding: 5px 6px 6px;
   }
   #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tab_panel {
-    padding: 8px;
+    padding: 6px;
   }
   .bgs-theme-grid {
     grid-template-columns: 1fr;

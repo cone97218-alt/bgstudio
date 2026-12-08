@@ -1,14 +1,12 @@
 // Studio Control Bar, Settings Drawer (in-place switch updates) & HD Lightbox Preview
 const NATIVE_ENTRY_ID = 'bgs-native-entry-btn';
 const NATIVE_BATCH_ID = 'bgs-native-batch-btn';
-const STUDIO_BAR_ID = 'bgs-studio-bar';
 const SETTINGS_ID = 'st-bgs-settings-overlay';
 const LIGHTBOX_ID = 'st-bgs-lightbox-overlay';
 
 let settingsOpen = false;
 let settingsRendered = false;
 let lightboxCard = null;
-let dockExpanded = false;
 
 function stopOverlayPropagation(overlay) {
   const { signal } = BGS.env;
@@ -94,195 +92,6 @@ function mountNativeButtons() {
   });
 }
 
-function mountStudioBar() {
-  const { doc, signal, onCleanup } = BGS.env;
-  const header = doc.getElementById('bg-header-fixed');
-  if (!header) return;
-
-  let bar = doc.getElementById(STUDIO_BAR_ID);
-  if (!bar) {
-    bar = doc.createElement('div');
-    bar.id = STUDIO_BAR_ID;
-    bar.innerHTML = `
-      <div class="bgs-brand">
-        <span class="bgs-brand-title">背景</span>
-        <span class="bgs-brand-tag" data-bgs-role="theme-tag"></span>
-        <span class="bgs-brand-tag" data-bgs-role="bound-tag" style="display:none;"></span>
-      </div>
-      <div class="bgs-tool-dock" data-bgs-role="dock">
-        <div class="bgs-tool-capsule" data-bgs-role="capsule">
-          <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-theme" title="切换风格">
-            <i class="fa-solid fa-palette"></i>
-          </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-mode" title="日夜模式">
-            <i class="fa-solid fa-circle-half-stroke"></i>
-          </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-bound-filter" title="仅看已绑定">
-            <i class="fa-solid fa-link"></i>
-          </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-batch" title="批量删除">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-expand" title="宽屏展开">
-            <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
-          </button>
-          <button type="button" class="bgs-icon-btn" data-bgs-act="hot-reload" title="刷新与更新">
-            <i class="fa-solid fa-arrows-rotate"></i>
-          </button>
-        </div>
-        <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-dock" title="工具栏">
-          <i class="fa-solid fa-chevron-left"></i>
-        </button>
-        <button type="button" class="bgs-icon-btn" data-bgs-act="open-settings" title="设置">
-          <i class="fa-solid fa-sliders"></i>
-        </button>
-      </div>
-    `;
-    header.insertBefore(bar, header.firstChild);
-  }
-
-  bar.addEventListener(
-    'click',
-    async (e) => {
-      const btn = e.target.closest('[data-bgs-act]');
-      if (!btn) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const act = btn.getAttribute('data-bgs-act');
-
-      if (act === 'toggle-dock') {
-        dockExpanded = !dockExpanded;
-        syncStudioBar();
-        return;
-      }
-      if (act === 'open-settings') {
-        dockExpanded = false;
-        syncStudioBar();
-        openSettings();
-        return;
-      }
-      if (act === 'toggle-batch') {
-        dockExpanded = false;
-        syncStudioBar();
-        BGS.batchDelete.toggle();
-        return;
-      }
-      if (act === 'cycle-theme') {
-        const themes = BGS.themeEngine.list();
-        const cur = BGS.store.get('themeId');
-        const idx = themes.findIndex((t) => t.id === cur);
-        const next = themes[(idx + 1) % themes.length];
-        if (next) {
-          BGS.store.update({ themeId: next.id });
-          BGS.env.notify('info', `风格：${next.name}`);
-        }
-        return;
-      }
-      if (act === 'cycle-mode') {
-        const order = ['auto', 'light', 'dark'];
-        const cur = BGS.store.get('colorMode');
-        const next = order[(order.indexOf(cur) + 1) % order.length];
-        BGS.store.update({ colorMode: next });
-        BGS.env.notify('info', `配色：${getModeLabel(next)}`);
-        return;
-      }
-      if (act === 'toggle-bound-filter') {
-        const next = !BGS.store.get('filterBoundOnly');
-        BGS.store.update({ filterBoundOnly: next });
-        BGS.env.notify('info', next ? '仅显示已绑定' : '显示全部');
-        return;
-      }
-      if (act === 'toggle-expand') {
-        const next = !BGS.store.get('expandedDrawer');
-        BGS.store.update({ expandedDrawer: next });
-        return;
-      }
-      if (act === 'hot-reload') {
-        if (BGS.hotReload.isBusy()) return;
-        btn.classList.add('is-spinning');
-        BGS.tmBridge.refreshBindings();
-        BGS.perf.scanAllCards();
-        try {
-          await BGS.hotReload.reloadNow({ silentIfLatest: false });
-        } finally {
-          btn.classList.remove('is-spinning');
-        }
-      }
-    },
-    { signal }
-  );
-
-  // Auto-collapse floating capsule when clicking outside dock
-  const drawer = doc.getElementById('Backgrounds');
-  if (drawer) {
-    drawer.addEventListener(
-      'click',
-      (e) => {
-        if (dockExpanded && !e.target.closest('[data-bgs-role="dock"]')) {
-          dockExpanded = false;
-          syncStudioBar();
-        }
-      },
-      { signal }
-    );
-  }
-
-  syncStudioBar();
-
-  onCleanup(() => {
-    const el = doc.getElementById(STUDIO_BAR_ID);
-    if (el) el.remove();
-  });
-}
-
-function syncStudioBar() {
-  const { doc } = BGS.env;
-  const bar = doc.getElementById(STUDIO_BAR_ID);
-  if (!bar) return;
-
-  const prefs = BGS.store.get();
-  const theme = BGS.themeEngine.get(prefs.themeId);
-  const themeTag = bar.querySelector('[data-bgs-role="theme-tag"]');
-  if (themeTag) themeTag.textContent = theme ? theme.name : '原生微调';
-
-  const boundTag = bar.querySelector('[data-bgs-role="bound-tag"]');
-  if (boundTag) {
-    const count = BGS.tmBridge.getBoundCount();
-    if (BGS.tmBridge.isConnected() && count > 0) {
-      boundTag.style.display = '';
-      boundTag.textContent = `已绑定 ${count}`;
-    } else {
-      boundTag.style.display = 'none';
-    }
-  }
-
-  const dock = bar.querySelector('[data-bgs-role="dock"]');
-  if (dock) {
-    dock.classList.toggle('is-expanded', dockExpanded);
-    const chevron = dock.querySelector('[data-bgs-act="toggle-dock"] i');
-    if (chevron) {
-      chevron.className = dockExpanded ? 'fa-solid fa-chevron-right' : 'fa-solid fa-chevron-left';
-    }
-  }
-
-  const modeBtn = bar.querySelector('[data-bgs-act="cycle-mode"]');
-  if (modeBtn) {
-    modeBtn.title = `配色：${getModeLabel(prefs.colorMode)}`;
-    const icon = modeBtn.querySelector('i');
-    if (icon) icon.className = getModeIcon(prefs.colorMode);
-  }
-
-  const boundFilterBtn = bar.querySelector('[data-bgs-act="toggle-bound-filter"]');
-  if (boundFilterBtn) {
-    boundFilterBtn.classList.toggle('is-active', Boolean(prefs.filterBoundOnly));
-  }
-
-  const expandBtn = bar.querySelector('[data-bgs-act="toggle-expand"]');
-  if (expandBtn) {
-    expandBtn.classList.toggle('is-active', Boolean(prefs.expandedDrawer));
-  }
-}
-
 function renderSwitchBtn(key, isOn, label) {
   return `<button type="button" role="switch" aria-checked="${isOn ? 'true' : 'false'}" aria-label="${label}" class="bgs-switch ${isOn ? 'is-on' : ''}" data-bgs-toggle="${key}"></button>`;
 }
@@ -308,6 +117,7 @@ function buildSettingsHtml() {
           </span>
         </div>
         <div class="bgs-theme-desc">${escapeHtml(t.description || '')}</div>
+        ${t.kind ? `<span class="bgs-theme-kind">${escapeHtml(t.kind)}</span>` : ''}
       </button>
     `
       )
@@ -444,8 +254,16 @@ function buildSettingsHtml() {
           </div>
 
           <div class="bgs-row">
-            <span>美化绑定角标</span>
-            ${renderSwitchBtn('showBoundBadges', prefs.showBoundBadges, '美化绑定角标')}
+            <span>绑定角标</span>
+            ${renderSwitchBtn('showBoundBadges', prefs.showBoundBadges, '绑定角标')}
+          </div>
+
+          <div class="bgs-row">
+            <div class="bgs-row-label">
+              <span>仅看已绑定</span>
+              <span class="bgs-row-sub">只显示已绑定美化主题的背景</span>
+            </div>
+            ${renderSwitchBtn('filterBoundOnly', prefs.filterBoundOnly, '仅看已绑定')}
           </div>
 
           <div class="bgs-row">
@@ -758,17 +576,14 @@ function closeLightbox() {
 
 function init() {
   mountNativeButtons();
-  mountStudioBar();
   mountSettingsOverlay();
   mountLightbox();
 
   BGS.store.subscribe(() => {
-    syncStudioBar();
     syncSettingsControls();
   });
 
   BGS.tmBridge.subscribe(() => {
-    syncStudioBar();
     syncSettingsControls();
   });
 }

@@ -1,15 +1,15 @@
 /*!
- * ST BGStudio v1.1.0+9c5d8bf76a
- * Built: 2026-12-08T00:50:48.544Z
+ * ST BGStudio v1.2.0+f7e45efe95
+ * Built: 2026-12-08T02:38:54.468Z
  * Repo: https://github.com/cone97218-alt/bgstudio
  */
 (function (globalScope) {
   'use strict';
 
   const BGS = {
-    VERSION: "1.1.0",
-    BUILD_HASH: "9c5d8bf76a",
-    BUILD_TIME: "2026-12-08T00:50:48.544Z",
+    VERSION: "1.2.0",
+    BUILD_HASH: "f7e45efe95",
+    BUILD_TIME: "2026-12-08T02:38:54.468Z",
     REPO: 'cone97218-alt/bgstudio',
     BRANCH: 'main',
   };
@@ -239,14 +239,13 @@
 
       // Independent Appearance Engine (false = 100% native ST drawer appearance)
       uiEnabled: true,
-      themeId: 'veil-atelier',
+      themeId: 'native-polish',
       colorMode: 'auto', // 'auto' | 'light' | 'dark'
       showTitles: 'always', // 'always' | 'hover' | 'clean'
       cardRatio: 'auto', // 'auto' | '16/9' | '4/3' | '1/1' | '3/4'
       showBoundBadges: true,
       filterBoundOnly: false,
       hideScrollbar: true,
-      expandedDrawer: false,
     });
 
     const PREF_KEYS = Object.keys(DEFAULT_PREFS);
@@ -957,29 +956,33 @@
         card.removeAttribute('data-bgs-bound');
       }
 
-      // Filter bound-only visibility (only when uiEnabled & filterBoundOnly)
-      if (prefs.uiEnabled && prefs.filterBoundOnly) {
+      // Filter bound-only visibility
+      if (prefs.filterBoundOnly) {
         card.classList.toggle('bgs-filter-hidden', themes.length === 0);
       } else {
         card.classList.remove('bgs-filter-hidden');
       }
 
-      // Quick HD Preview button (must NOT have bgfile attr; stops propagation so click doesn't accidentally switch bg)
+      // Quick HD Preview action joins ST's own .jg-menu row (no extra floating chrome)
       let previewBtn = card.querySelector('.bgs-preview-btn');
       if (prefs.perfEnabled || prefs.uiEnabled) {
+        const menu = card.querySelector('.jg-menu');
         if (!previewBtn) {
-          previewBtn = BGS.env.doc.createElement('button');
-          previewBtn.type = 'button';
-          previewBtn.className = 'jg-button bgs-preview-btn';
+          previewBtn = BGS.env.doc.createElement('div');
+          previewBtn.className = 'jg-button bgs-preview-btn fa-solid fa-expand';
           previewBtn.setAttribute('data-action', 'bgs-preview');
+          previewBtn.setAttribute('role', 'button');
           previewBtn.title = '高清大图预览';
           previewBtn.setAttribute('aria-label', '高清大图预览');
-          previewBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
-          card.appendChild(previewBtn);
         }
+        const mount = menu || card;
+        if (previewBtn.parentElement !== mount) mount.appendChild(previewBtn);
       } else if (previewBtn) {
         previewBtn.remove();
       }
+
+      // Structural theme layout (caption-below-image vs overlay title)
+      BGS.themeEngine?.layoutCard?.(card);
     }
 
     function scanAllCards() {
@@ -1113,7 +1116,7 @@
 
     function evictThumbCache(bgfile, isCustom) {
       const { host, thumbDb } = BGS.env;
-      for (const edge of [480, 560, 720]) {
+      for (const edge of [0, 480, 560, 720]) {
         const key = makeThumbCacheKey(bgfile, isCustom, edge);
         if (memBlobUrls.has(key)) {
           try { (host.URL || URL).revokeObjectURL(memBlobUrls.get(key)); } catch {}
@@ -1803,50 +1806,33 @@
       max-width: calc(100% - 64px);
     }
 
-    /* Quick HD Lightbox preview button on cards */
+    /* Quick HD Lightbox action (lives inside ST's own card menu row) */
     #Backgrounds .bgs-preview-btn {
-      position: absolute;
-      left: 5px;
-      bottom: 24px;
-      z-index: 5;
+      cursor: pointer;
+      color: #ffffff;
       width: 24px;
       height: 24px;
-      padding: 0;
-      margin: 0;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 6px;
-      background: rgba(16, 16, 20, 0.76);
-      color: #ffffff;
-      display: inline-flex;
+      font-size: 1.05em;
+      border-radius: 5px;
+      display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      cursor: pointer;
-      opacity: 0;
-      transform: scale(0.92);
-      transition: opacity 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
-    }
-
-    #Backgrounds .bg_example:hover .bgs-preview-btn,
-    #Backgrounds .bg_example:focus-within .bgs-preview-btn {
-      opacity: 1;
-      transform: scale(1);
+      opacity: 0.85;
+      transition: background-color 0.12s ease, opacity 0.12s ease;
     }
 
     #Backgrounds .bgs-preview-btn:hover {
-      background: rgba(255, 255, 255, 0.22);
+      background-color: rgba(255, 255, 255, 0.2);
+      opacity: 1;
     }
 
     @media (max-width: 720px), (hover: none) {
       #Backgrounds .bgs-preview-btn {
-        opacity: 0.78;
-        transform: scale(1);
-        width: 26px;
-        height: 26px;
+        opacity: 1;
       }
     }
 
-    /* Compact icon-only native entry buttons when Appearance is OFF */
+    /* Compact icon-only studio buttons (visible whether appearance is ON or OFF) */
     #bgs-native-entry-btn,
     #bgs-native-batch-btn {
       display: inline-flex;
@@ -1855,9 +1841,9 @@
       flex-shrink: 0;
     }
 
-    #Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn,
-    #Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn {
-      display: none !important;
+    #bgs-native-batch-btn.is-active,
+    #bgs-native-entry-btn.is-active {
+      color: var(--golden, #eab308);
     }
     `;
 
@@ -1883,7 +1869,8 @@
 
   // === MODULE: ui/base-styles.js ===
   {
-    // Base Appearance Styles + Settings Drawer + HD Lightbox Modal (SmartTheme-adaptive & Mobile-first)
+    // Base appearance layer: shell / header / tabs / grid / card / title + settings & lightbox UI.
+    // Everything is scoped to #Backgrounds[data-bgs-ui="on"] so the native look returns 100% when Appearance is OFF.
     const BASE_STYLE_ID = 'st-bgs-base-style';
 
     const BASE_CSS = `
@@ -1895,202 +1882,112 @@
       font-weight: 400 !important;
     }
 
-    /* === Studio Top Toolbar (mounted inside #bg-header-fixed when uiEnabled === true) === */
-    #bgs-studio-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-      padding: 6px 8px 8px;
-      margin-bottom: 6px;
-      border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      box-sizing: border-box;
-      position: relative;
-    }
-
-    #Backgrounds[data-bgs-ui="on"] #bgs-studio-bar {
-      display: flex;
-    }
-
-    .bgs-brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-
-    .bgs-brand-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--bgs-ink, var(--SmartThemeBodyColor));
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .bgs-brand-tag {
-      font-size: 10px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--bgs-pill, rgba(255, 255, 255, 0.09));
-      color: var(--bgs-muted, var(--SmartThemeBodyColor));
-      border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    /* Pure GPU Floating Collapsible Toolbar Capsule (zero reflow) */
-    .bgs-tool-dock {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-
-    .bgs-tool-capsule {
-      position: absolute;
-      right: calc(100% + 6px);
-      top: 50%;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 5px;
-      border-radius: 999px;
-      background: var(--bgs-card-solid, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96));
-      border: 1px solid var(--bgs-line-strong, var(--SmartThemeBorderColor));
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-      z-index: 30;
-      opacity: 0;
-      pointer-events: none;
-      transform: translate3d(10px, -50%, 0) scale(0.92);
-      transform-origin: right center;
-      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.13s ease;
-    }
-
-    .bgs-tool-dock.is-expanded .bgs-tool-capsule {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translate3d(0, -50%, 0) scale(1);
-    }
-
-    .bgs-icon-btn {
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      margin: 0;
-      border-radius: 999px;
-      border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      background: var(--bgs-pill, rgba(255, 255, 255, 0.08));
-      color: var(--bgs-ink, var(--SmartThemeBodyColor));
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12.5px;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
-    }
-
-    .bgs-icon-btn:hover {
-      background: var(--bgs-pill-hover, rgba(255, 255, 255, 0.15));
-      border-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
-    }
-
-    .bgs-icon-btn.is-active {
-      background: var(--bgs-accent, var(--SmartThemeQuoteColor));
-      color: var(--bgs-solid-ink, #ffffff);
-      border-color: transparent;
-    }
-
-    .bgs-icon-btn.is-spinning i {
-      animation: bgs-spin 0.75s linear infinite;
-    }
-
-    @keyframes bgs-spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    /* === Base Makeover Surface Overrides when uiEnabled === true === */
-    #Backgrounds.drawer-content[data-bgs-ui="on"],
+    /* ============================================================
+       Shell
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"] {
-      --bgs-radius-card: 10px;
-      --bgs-radius-ctrl: 8px;
-      --bgs-gap: 8px;
-      background-color: var(--bgs-shell-bg, rgb(from var(--SmartThemeChatTintColor) r g b / 0.96)) !important;
-      color: var(--bgs-ink, var(--SmartThemeBodyColor));
+      --bgs-radius-card: 8px;
+      --bgs-radius-ctrl: 6px;
+      --bgs-gap: 6px;
+      --bgs-ink: var(--SmartThemeBodyColor);
+      --bgs-muted: var(--SmartThemeEmColor, var(--SmartThemeBodyColor));
+      --bgs-accent: var(--SmartThemeQuoteColor);
+      --bgs-solid-ink: #ffffff;
+      --bgs-line: var(--SmartThemeBorderColor);
+      --bgs-line-strong: var(--SmartThemeBorderColor);
+      --bgs-surface: var(--SmartThemeBlurTintColor);
+      --bgs-header: var(--SmartThemeBlurTintColor);
+      --bgs-card: transparent;
+      --bgs-recessed: rgba(128, 128, 128, 0.14);
+      --bgs-pill: rgba(128, 128, 128, 0.14);
+      --bgs-pill-hover: rgba(128, 128, 128, 0.26);
+      --bgs-title-h: 0px;
+      color: var(--bgs-ink);
+      background-color: var(--bgs-surface) !important;
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-expanded="1"] {
-      width: min(1180px, 96vw) !important;
-      max-width: 96vw !important;
-      height: min(88dvh, 920px) !important;
-      max-height: 90dvh !important;
-      left: 50% !important;
-      transform: translateX(-50%) !important;
-      border-radius: 14px !important;
-      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45) !important;
-    }
-
+    /* ============================================================
+       Header: keep the native single-action-row but never let it overflow
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"] #bg-header-fixed {
-      background-color: var(--bgs-header-bg, var(--bgs-shell-bg, var(--SmartThemeBlurTintColor)));
-      border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      padding: 8px 12px 10px;
+      background-color: var(--bgs-header);
+      border-bottom: 1px solid var(--bgs-line);
+      padding: 6px 8px 7px;
     }
 
-    #Backgrounds[data-bgs-ui="on"] .bg-header-row-1 h3 {
-      display: none;
-    }
-
-    #Backgrounds[data-bgs-ui="on"] .bg-header-row-1 {
+    #Backgrounds[data-bgs-ui="on"] .bg-header-row-1,
+    #Backgrounds[data-bgs-ui="on"] .bg-header-row-2 {
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      margin-bottom: 6px;
+      row-gap: 6px;
+      width: 100%;
     }
 
     #Backgrounds[data-bgs-ui="on"] .bg-header-row-2 {
-      align-items: center;
-      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bg-header-row-1 h3 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bg-header-row-1 .menu_button {
+      margin: 0;
+      min-height: 28px;
+      border-radius: var(--bgs-radius-ctrl);
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg-filter,
     #Backgrounds[data-bgs-ui="on"] #bg-sort,
     #Backgrounds[data-bgs-ui="on"] #background_fitting {
-      background: var(--bgs-recessed, rgba(255, 255, 255, 0.06));
-      color: var(--bgs-ink, var(--SmartThemeBodyColor));
-      border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+      background-color: var(--bgs-recessed);
+      color: var(--bgs-ink);
+      border: 1px solid var(--bgs-line);
       border-radius: var(--bgs-radius-ctrl);
-      padding: 5px 10px;
+      height: 28px;
+      min-height: 28px;
+      padding: 2px 8px;
       font-size: 12.5px;
-      height: 32px;
       box-sizing: border-box;
+      margin: 0;
     }
 
-    #Backgrounds[data-bgs-ui="on"] #bg-header-fixed .menu_button,
-    #Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button,
-    #Backgrounds[data-bgs-ui="on"] #bg_back_to_folders {
-      background: var(--bgs-pill, rgba(255, 255, 255, 0.08));
-      color: var(--bgs-ink, var(--SmartThemeBodyColor));
-      border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      border-radius: var(--bgs-radius-ctrl);
-      padding: 5px 10px;
-      font-size: 12px;
-      min-height: 30px;
-      transition: background-color 0.14s ease, border-color 0.14s ease;
+    #Backgrounds[data-bgs-ui="on"] #bg-filter {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 80px;
     }
 
-    #Backgrounds[data-bgs-ui="on"] #bg-header-fixed .menu_button:hover,
-    #Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button:hover {
-      background: var(--bgs-pill-hover, rgba(255, 255, 255, 0.15));
-      border-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
+    #Backgrounds[data-bgs-ui="on"] #bg-sort {
+      flex: 0 0 auto;
+      width: auto;
+      max-width: 6.5em;
     }
 
+    /* Our two icon buttons live at the end of row 1 and must look native */
+    #Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn,
+    #Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      min-width: 30px;
+      height: 28px;
+      padding: 0;
+      margin: 0;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      line-height: 1;
+    }
+
+    /* ============================================================
+       Tabs
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"] #bg_tabs {
       background: transparent;
       padding: 0;
@@ -2099,101 +1996,156 @@
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list {
       margin: 0;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--bgs-line);
       align-items: center;
       gap: 6px;
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button {
-      min-width: 72px;
+      min-width: 76px;
       border-radius: 999px;
-      background: var(--bgs-pill, rgba(255, 255, 255, 0.06));
-      border: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
+      background: var(--bgs-pill);
+      border: 1px solid var(--bgs-line);
       opacity: 1;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button:hover {
+      background: var(--bgs-pill-hover);
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button a {
-      color: var(--bgs-muted, var(--SmartThemeBodyColor));
+      color: var(--bgs-muted);
       font-size: 12.5px;
       font-weight: 600;
       padding: 4px 12px;
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
-      background: var(--bgs-accent, var(--SmartThemeQuoteColor));
+      background: var(--bgs-accent);
       border-color: transparent;
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
-      color: var(--bgs-solid-ink, #ffffff);
+      color: var(--bgs-solid-ink);
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls {
-      right: 12px;
+      right: 8px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] #bg_tabs .heading-controls .menu_button {
+      margin: 0;
+      height: 26px;
+      min-height: 26px;
+      border-radius: var(--bgs-radius-ctrl);
+      background: var(--bgs-pill);
+      border: 1px solid var(--bgs-line);
     }
 
     #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tab_panel {
-      padding: 12px;
+      padding: 8px;
     }
 
+    /* ============================================================
+       Grid
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"] #bg_menu_content,
     #Backgrounds[data-bgs-ui="on"] #bg_custom_content {
-      gap: var(--bgs-gap, 8px);
+      gap: var(--bgs-gap);
     }
 
     #Backgrounds[data-bgs-ui="on"] .bg_folder_grid.bg_list {
-      gap: var(--bgs-gap, 8px);
-      margin-bottom: 12px;
+      gap: var(--bgs-gap);
+      margin-bottom: 10px;
     }
 
-    /* Card Aspect Ratio presets */
+    #Backgrounds[data-bgs-ui="on"] .bg_folder_breadcrumb {
+      padding: 2px 0 6px;
+    }
+
+    /* ============================================================
+       Card
+       ============================================================ */
+    #Backgrounds[data-bgs-ui="on"] .bg_example,
+    #Backgrounds[data-bgs-ui="on"] .bg_folder_tile {
+      border-radius: var(--bgs-radius-card);
+      outline: 1px solid var(--bgs-line);
+      outline-offset: -1px;
+      background-color: var(--bgs-card);
+      box-shadow: none;
+      transition: outline-color 0.14s ease, transform 0.14s ease;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bg_example:hover {
+      outline-color: var(--bgs-line-strong);
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+      outline-offset: -1px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bg_example.locked-background {
+      outline: 2px solid #eab308;
+      outline-offset: -1px;
+    }
+
+    /* Native check mark on the selected card -> small badge instead of a bare glyph */
+    #Backgrounds[data-bgs-ui="on"] .bg_example.selected-background::before {
+      content: "\\f00c";
+      font-family: "Font Awesome 6 Free";
+      font-weight: 900;
+      position: absolute;
+      left: 5px;
+      top: 5px;
+      z-index: 5;
+      width: 17px;
+      height: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      border-radius: 50%;
+      color: var(--bgs-solid-ink);
+      background: var(--bgs-accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+    }
+
+    /* Folder tile */
+    #Backgrounds[data-bgs-ui="on"] .bg_folder_tile_overlay {
+      border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+      font-size: 11.5px;
+    }
+
+    /* ============================================================
+       Card ratio presets
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="16/9"] .bg_example { aspect-ratio: 16 / 9 !important; }
     #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="4/3"] .bg_example { aspect-ratio: 4 / 3 !important; }
     #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="1/1"] .bg_example { aspect-ratio: 1 / 1 !important; }
     #Backgrounds[data-bgs-ui="on"][data-bgs-ratio="3/4"] .bg_example { aspect-ratio: 3 / 4 !important; }
 
-    /* Card Base Polish */
-    #Backgrounds[data-bgs-ui="on"] .bg_example {
-      border-radius: var(--bgs-radius-card);
-      outline: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      outline-offset: 0;
-      background-color: var(--bgs-card, rgba(24, 24, 28, 0.9));
-      transition: transform 0.16s ease, outline-color 0.16s ease;
-    }
-
-    #Backgrounds[data-bgs-ui="on"] .bg_example:hover {
-      outline-color: var(--bgs-line-strong, var(--SmartThemeBorderColor));
-    }
-
-    #Backgrounds[data-bgs-ui="on"] .bg_example.selected-background {
-      outline: 2px solid var(--bgs-accent, #ffffff);
-      outline-offset: 0;
-    }
-
-    #Backgrounds[data-bgs-ui="on"] .bg_example.locked-background {
-      outline: 2px solid #eab308;
-      outline-offset: 0;
-    }
-
-    #Backgrounds[data-bgs-ui="on"] .bg_folder_tile {
-      border-radius: var(--bgs-radius-card);
-      outline: 1px solid var(--bgs-line, var(--SmartThemeBorderColor));
-      outline-offset: 0;
-      background-color: var(--bgs-card, rgba(24, 24, 28, 0.9));
-    }
-
-    /* Title Display Modes */
+    /* ============================================================
+       Title (overlay mode: the ST default structure, title lives inside .thumbnail-clipper)
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"] .bg_example .BGSampleTitle {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 500;
-      line-height: 1.35;
-      padding: 16px 8px 6px;
-      background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.78) 100%);
-      color: #f6f6f6;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-      border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      padding: 14px 8px 5px;
+      background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 60%);
+      color: #f7f7f7;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
       text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-radius: 0 0 var(--bgs-radius-card) var(--bgs-radius-card);
+      transition: opacity 0.14s ease;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-titles="always"] .bg_example .BGSampleTitle {
@@ -2214,7 +2166,83 @@
       pointer-events: none;
     }
 
-    /* Optional Hidden Scrollbar */
+    /* ============================================================
+       Caption layout  (data-bgs-layout="caption")
+       The engine moves .BGSampleTitle out of .thumbnail-clipper so the title
+       becomes a real caption block under the image instead of an overlay.
+       ============================================================ */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example {
+      --bgs-title-h: 34px;
+      aspect-ratio: auto !important;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bgs-card-solid, var(--bgs-card));
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example .thumbnail-clipper {
+      position: relative;
+      inset: auto;
+      top: auto;
+      left: auto;
+      right: auto;
+      bottom: auto;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      aspect-ratio: var(--bgs-thumb-ratio, 4 / 3);
+      border-radius: var(--bgs-radius-card) var(--bgs-radius-card) 0 0;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example .BGSampleTitle {
+      position: static;
+      opacity: 1 !important;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      min-height: var(--bgs-title-h);
+      padding: 6px 9px 7px;
+      background: none;
+      color: var(--bgs-ink);
+      text-shadow: none;
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-radius: 0;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"][data-bgs-titles="clean"] .bg_example .BGSampleTitle {
+      display: none;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-layout="caption"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+    }
+
+    /* The floating preview button is merged into the native .jg-menu row instead of
+       floating over the artwork, so no extra chrome is needed here. */
+    #Backgrounds[data-bgs-ui="on"] .bgs-preview-btn {
+      width: 24px;
+      height: 24px;
+      padding: 5px;
+      font-size: 1.05em;
+      border-radius: 5px;
+      color: #fff;
+      cursor: pointer;
+      opacity: 0.9;
+    }
+
+    #Backgrounds[data-bgs-ui="on"] .bgs-preview-btn:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* ============================================================
+       Optional hidden scrollbar
+       ============================================================ */
     #Backgrounds[data-bgs-ui="on"][data-bgs-scrollbar="hidden"] #bg_tabs .bg_tab_panel,
     #st-bgs-settings-overlay[data-bgs-scrollbar="hidden"] .bgs-drawer-body {
       scrollbar-width: none !important;
@@ -2225,7 +2253,9 @@
       display: none !important;
     }
 
-    /* === Settings Overlay & Slide-Over Drawer (Anti-Bubbling, 100dvh locked) === */
+    /* ============================================================
+       Settings slide-over
+       ============================================================ */
     #st-bgs-settings-overlay {
       position: fixed !important;
       inset: 0 !important;
@@ -2284,6 +2314,29 @@
       gap: 8px;
     }
 
+    /* Square icon button used by the settings header */
+    .bgs-icon-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      margin: 0;
+      border-radius: 8px;
+      border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+      background: rgba(128, 128, 128, 0.14);
+      color: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .bgs-icon-btn:hover {
+      background: rgba(128, 128, 128, 0.26);
+    }
+
     .bgs-drawer-body {
       flex: 1 1 auto;
       overflow-y: auto;
@@ -2335,7 +2388,6 @@
       line-height: 1.35;
     }
 
-    /* Pure Button Switch (100% immune to ST global checkbox CSS) */
     .bgs-switch {
       position: relative;
       display: inline-flex;
@@ -2375,7 +2427,7 @@
       transform: translate3d(18px, 0, 0);
     }
 
-    /* Built-in Confirm Dialog */
+    /* Confirm dialog */
     #st-bgs-confirm-overlay {
       position: fixed !important;
       inset: 0 !important;
@@ -2439,7 +2491,7 @@
       background: #b91c1c;
     }
 
-    /* Segmented Pills */
+    /* Segmented pills */
     .bgs-seg {
       display: inline-flex;
       gap: 4px;
@@ -2472,7 +2524,7 @@
       opacity: 1;
     }
 
-    /* Theme Picker Grid */
+    /* Theme picker */
     .bgs-theme-group-label {
       font-size: 11px;
       font-weight: 700;
@@ -2497,7 +2549,7 @@
       color: inherit;
       text-align: left;
       cursor: pointer;
-      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
     }
 
     .bgs-theme-card:hover {
@@ -2548,6 +2600,21 @@
       overflow: hidden;
     }
 
+    .bgs-theme-kind {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.2);
+      opacity: 0.8;
+      align-self: flex-start;
+    }
+
     .bgs-action-btn {
       display: inline-flex;
       align-items: center;
@@ -2593,7 +2660,9 @@
       opacity: 0.52;
     }
 
-    /* === HD Lightbox Preview Modal === */
+    /* ============================================================
+       HD Lightbox
+       ============================================================ */
     #st-bgs-lightbox-overlay {
       position: fixed !important;
       inset: 0 !important;
@@ -2699,10 +2768,10 @@
 
     @media (max-width: 720px) {
       #Backgrounds[data-bgs-ui="on"] #bg-header-fixed {
-        padding: 6px 8px 8px;
+        padding: 5px 6px 6px;
       }
       #Backgrounds[data-bgs-ui="on"] #bg_tabs .bg_tab_panel {
-        padding: 8px;
+        padding: 6px;
       }
       .bgs-theme-grid {
         grid-template-columns: 1fr;
@@ -2732,7 +2801,7 @@
 
   // === MODULE: ui/theme-engine.js ===
   {
-    // Extensible Theme Engine with Auto/Light/Dark SmartTheme Detection & Instant Appearance Toggle
+    // Extensible Theme Engine: Auto/Light/Dark SmartTheme detection, structural layouts & instant appearance toggle.
     const THEME_STYLE_ID = 'st-bgs-theme-style';
     const registry = new Map();
 
@@ -2791,71 +2860,105 @@
       return detectHostDark() ? 'dark' : 'light';
     }
 
+    /* ------------------------------------------------------------------
+     * Structural layout: ST always nests .BGSampleTitle inside
+     * .thumbnail-clipper. Themes that want a real caption block below the
+     * artwork need the node moved out; overlay themes need it back in.
+     * ------------------------------------------------------------------ */
+    function layoutCard(card, theme) {
+      if (!card || !card.classList || !card.classList.contains('bg_example')) return;
+      const title = card.querySelector('.BGSampleTitle');
+      const clipper = card.querySelector('.thumbnail-clipper');
+      if (!title || !clipper) return;
+
+      const caption = (theme || get(BGS.store.get('themeId')))?.layout === 'caption';
+      const inClipper = title.parentElement === clipper;
+
+      if (caption && inClipper) {
+        card.appendChild(title);
+      } else if (!caption && !inClipper) {
+        clipper.appendChild(title);
+      }
+    }
+
+    function layoutAll(theme) {
+      const { doc } = BGS.env;
+      const containers = [doc.getElementById('bg_menu_content'), doc.getElementById('bg_custom_content')].filter(Boolean);
+      for (const container of containers) {
+        const cards = container.querySelectorAll('.bg_example');
+        for (let i = 0; i < cards.length; i++) layoutCard(cards[i], theme);
+      }
+    }
+
+    function clearAppearance() {
+      const { doc } = BGS.env;
+      const drawer = doc.getElementById('Backgrounds');
+      if (drawer) {
+        for (const attr of [
+          'data-bgs-ui',
+          'data-bgs-theme',
+          'data-bgs-mode',
+          'data-bgs-titles',
+          'data-bgs-ratio',
+          'data-bgs-layout',
+          'data-bgs-scrollbar',
+        ]) {
+          drawer.removeAttribute(attr);
+        }
+      }
+      const styleEl = doc.getElementById(THEME_STYLE_ID);
+      if (styleEl) styleEl.textContent = '';
+    }
+
     function applyTheme() {
       const { doc } = BGS.env;
       const drawer = doc.getElementById('Backgrounds');
       if (!drawer) return;
 
       const prefs = BGS.store.get();
-      let styleEl = doc.getElementById(THEME_STYLE_ID);
 
-      // When Appearance is OFF: strip all appearance attributes & theme CSS so ST native UI is 100% restored!
+      // Appearance OFF -> strip every attribute & theme CSS so ST's native UI is 100% restored
       if (!prefs.uiEnabled) {
-        drawer.removeAttribute('data-bgs-ui');
-        drawer.removeAttribute('data-bgs-theme');
-        drawer.removeAttribute('data-bgs-mode');
-        drawer.removeAttribute('data-bgs-titles');
-        drawer.removeAttribute('data-bgs-ratio');
-        drawer.removeAttribute('data-bgs-scrollbar');
-        drawer.removeAttribute('data-bgs-expanded');
-        if (styleEl) styleEl.textContent = '';
+        clearAppearance();
+        layoutAll({ layout: 'overlay' });
         return;
       }
 
       const theme = get(prefs.themeId);
       const mode = resolveMode(prefs.colorMode);
+      const layout = theme?.layout === 'caption' ? 'caption' : 'overlay';
 
       drawer.setAttribute('data-bgs-ui', 'on');
       drawer.setAttribute('data-bgs-theme', theme ? theme.id : 'native-polish');
       drawer.setAttribute('data-bgs-mode', mode);
       drawer.setAttribute('data-bgs-titles', prefs.showTitles || 'always');
       drawer.setAttribute('data-bgs-ratio', prefs.cardRatio || 'auto');
+      drawer.setAttribute('data-bgs-layout', layout);
       drawer.setAttribute('data-bgs-scrollbar', prefs.hideScrollbar ? 'hidden' : 'visible');
-      drawer.setAttribute('data-bgs-expanded', prefs.expandedDrawer ? '1' : '0');
 
+      let styleEl = doc.getElementById(THEME_STYLE_ID);
       if (!styleEl) {
         styleEl = doc.createElement('style');
         styleEl.id = THEME_STYLE_ID;
         doc.head.appendChild(styleEl);
       }
       const nextCss = theme?.css || '';
-      if (styleEl.textContent !== nextCss) {
-        styleEl.textContent = nextCss;
-      }
+      if (styleEl.textContent !== nextCss) styleEl.textContent = nextCss;
+
+      layoutAll(theme);
     }
 
     function init() {
       applyTheme();
       BGS.store.subscribe(() => applyTheme());
       BGS.tmBridge.subscribe((reason) => {
-        if (reason === 'tm-changed' || reason === 'tm-ready') {
-          applyTheme();
-        }
+        if (reason === 'tm-changed' || reason === 'tm-ready') applyTheme();
       });
       BGS.env.onCleanup(() => {
         const { doc } = BGS.env;
         const styleEl = doc.getElementById(THEME_STYLE_ID);
         if (styleEl) styleEl.remove();
-        const drawer = doc.getElementById('Backgrounds');
-        if (drawer) {
-          drawer.removeAttribute('data-bgs-ui');
-          drawer.removeAttribute('data-bgs-theme');
-          drawer.removeAttribute('data-bgs-mode');
-          drawer.removeAttribute('data-bgs-titles');
-          drawer.removeAttribute('data-bgs-ratio');
-          drawer.removeAttribute('data-bgs-scrollbar');
-          drawer.removeAttribute('data-bgs-expanded');
-        }
+        clearAppearance();
       });
     }
 
@@ -2865,54 +2968,41 @@
       get,
       resolveMode,
       applyTheme,
+      layoutCard,
+      layoutAll,
       init,
     };
   }
 
   // === MODULE: themes/native-polish.js ===
   {
-    // Tier A: Native Micro-Polish — Maximum respect for SillyTavern's native SmartTheme & layout
+    // Tier A: 原生微调 — Maximum respect for SillyTavern's native SmartTheme. Almost nothing changes.
     BGS.themeEngine.register({
       id: 'native-polish',
       name: '原生微调',
       tier: 'native',
-      description: '最大程度尊重酒馆原生样式与 SmartTheme 配色，仅优化排版、清晰标题与选中质感',
+      layout: 'overlay',
+      kind: '原生',
+      description: '完全继承酒馆原生配色与布局，只把标题、悬停和选中做得更清晰一点',
       swatch: ['#64748b', '#cbd5e1'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] {
-      --bgs-shell-bg: var(--SmartThemeBlurTintColor);
-      --bgs-header-bg: var(--SmartThemeBlurTintColor);
-      --bgs-ink: var(--SmartThemeBodyColor);
-      --bgs-muted: var(--SmartThemeEmColor, var(--SmartThemeBodyColor));
-      --bgs-accent: var(--SmartThemeQuoteColor);
-      --bgs-solid-ink: #ffffff;
-      --bgs-card: var(--SmartThemeBlurTintColor);
-      --bgs-card-solid: rgb(from var(--SmartThemeChatTintColor) r g b / 0.96);
-      --bgs-recessed: rgba(0, 0, 0, 0.16);
-      --bgs-pill: rgba(128, 128, 128, 0.14);
-      --bgs-pill-hover: rgba(128, 128, 128, 0.24);
-      --bgs-line: var(--SmartThemeBorderColor);
-      --bgs-line-strong: var(--SmartThemeBorderColor);
       --bgs-radius-card: 8px;
       --bgs-radius-ctrl: 6px;
-      --bgs-gap: 7px;
-    }
-
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] #bgs-studio-bar {
-      padding: 4px 4px 6px;
-      margin-bottom: 5px;
-    }
-
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] #bg_tabs .bg_tabs_list .bg_tab_button {
-      border-radius: 6px;
-    }
-
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] .bg_example {
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      --bgs-gap: 5px;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] .bg_example:hover {
       transform: translateY(-1px);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] .bg_example .BGSampleTitle {
+      font-weight: 600;
+      padding-bottom: 4px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="native-polish"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      background: var(--SmartThemeBlurTintColor);
     }
     `,
     });
@@ -2920,89 +3010,119 @@
 
   // === MODULE: themes/veil-atelier.js ===
   {
-    // Tier B Theme 1: Veil Atelier — Editorial Gallery Stage, Serif + Mono, Hairline Architectural Frame
+    // Tier B: Veil Atelier — editorial gallery. Serif + mono, hairline architectural frames,
+    // letterboxed artwork with an inner keyline. Structure: overlay, small square-ish cards.
     BGS.themeEngine.register({
       id: 'veil-atelier',
-      name: 'Veil Atelier',
+      name: '画报美术馆',
       tier: 'makeover',
-      description: '画报美术馆风格 · 衬线与等宽混排 · 极细描边与克制留白',
-      swatch: ['#27272a', '#d4d4d8'],
+      layout: 'overlay',
+      kind: '画册',
+      description: '衬线标题 + 等宽小标 + 极细双框，像一本展厅画册',
+      swatch: ['#141416', '#e8e6e1'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] {
-      --bgs-radius-card: 4px;
-      --bgs-radius-ctrl: 4px;
-      --bgs-gap: 10px;
+      --bgs-radius-card: 3px;
+      --bgs-radius-ctrl: 3px;
+      --bgs-gap: 11px;
       font-family: "Georgia", "Noto Serif SC", "Songti SC", serif;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"][data-bgs-mode="dark"] {
-      --bgs-shell-bg: #131316;
-      --bgs-header-bg: #17171b;
-      --bgs-ink: #f1f0ee;
-      --bgs-muted: rgba(241, 240, 238, 0.58);
-      --bgs-accent: #f1f0ee;
-      --bgs-solid-ink: #131316;
-      --bgs-card: #1b1b20;
-      --bgs-card-solid: #19191e;
+      --bgs-surface: #121214;
+      --bgs-header: #17171a;
+      --bgs-ink: #f0efec;
+      --bgs-muted: rgba(240, 239, 236, 0.55);
+      --bgs-accent: #e8e6e1;
+      --bgs-solid-ink: #121214;
+      --bgs-card: #191919;
+      --bgs-card-solid: #1a1a1d;
       --bgs-recessed: rgba(255, 255, 255, 0.045);
-      --bgs-pill: rgba(255, 255, 255, 0.06);
-      --bgs-pill-hover: rgba(255, 255, 255, 0.13);
-      --bgs-line: rgba(255, 255, 255, 0.1);
-      --bgs-line-strong: rgba(255, 255, 255, 0.24);
+      --bgs-pill: transparent;
+      --bgs-pill-hover: rgba(255, 255, 255, 0.07);
+      --bgs-line: rgba(255, 255, 255, 0.13);
+      --bgs-line-strong: rgba(255, 255, 255, 0.3);
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"][data-bgs-mode="light"] {
-      --bgs-shell-bg: #f6f4f0;
-      --bgs-header-bg: #fbf9f6;
-      --bgs-ink: #1a1918;
-      --bgs-muted: rgba(26, 25, 24, 0.56);
-      --bgs-accent: #1a1918;
+      --bgs-surface: #f4f2ee;
+      --bgs-header: #faf8f4;
+      --bgs-ink: #1a1917;
+      --bgs-muted: rgba(26, 25, 23, 0.55);
+      --bgs-accent: #1a1917;
       --bgs-solid-ink: #ffffff;
-      --bgs-card: #ffffff;
-      --bgs-card-solid: #faf8f4;
-      --bgs-recessed: rgba(26, 25, 24, 0.045);
-      --bgs-pill: rgba(26, 25, 24, 0.055);
-      --bgs-pill-hover: rgba(26, 25, 24, 0.11);
-      --bgs-line: rgba(26, 25, 24, 0.1);
-      --bgs-line-strong: rgba(26, 25, 24, 0.25);
+      --bgs-card: #eae7e1;
+      --bgs-card-solid: #ffffff;
+      --bgs-recessed: rgba(26, 25, 23, 0.05);
+      --bgs-pill: transparent;
+      --bgs-pill-hover: rgba(26, 25, 23, 0.06);
+      --bgs-line: rgba(26, 25, 23, 0.16);
+      --bgs-line-strong: rgba(26, 25, 23, 0.4);
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bgs-brand-title {
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      font-size: 13px;
-    }
-
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bgs-brand-tag {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      border-radius: 2px;
-    }
-
+    /* Tab strip reads like gallery signage */
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] #bg_tabs .bg_tabs_list .bg_tab_button {
       border-radius: 2px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] #bg_tabs .bg_tabs_list .bg_tab_button a {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      letter-spacing: 0.06em;
+      font-size: 11px;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
     }
 
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: transparent;
+      border-bottom: 1px solid var(--bgs-ink);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
+      color: var(--bgs-ink);
+    }
+
+    /* Double frame: outer hairline + inner keyline */
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bg_example {
+      padding: 0;
       outline: 1px solid var(--bgs-line);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bg_example::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 1px;
+      pointer-events: none;
+      z-index: 2;
+      mix-blend-mode: difference;
+      opacity: 0.55;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bg_example .BGSampleTitle {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      letter-spacing: 0.03em;
-      padding: 18px 9px 7px;
-      background: linear-gradient(180deg, transparent 0%, rgba(12, 12, 14, 0.84) 100%);
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 16px 8px 6px;
+      background: linear-gradient(180deg, transparent 0%, rgba(10, 10, 12, 0.8) 100%);
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bgs-bound-badge {
-      border-radius: 2px;
+      border-radius: 1px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      letter-spacing: 0.03em;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Folder tiles stay flat and quiet */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="veil-atelier"] .bg_folder_tile {
+      border-radius: 2px;
+      background: var(--bgs-card);
     }
     `,
     });
@@ -3010,64 +3130,115 @@
 
   // === MODULE: themes/ins-lux.js ===
   {
-    // Tier B Theme 2: INS 画廊 — High-fashion Minimal Photography Feed, Pure Contrast, Rounded Cards
+    // Tier B: INS 画廊 — high-fashion photo feed. Structure: real caption block under the
+    // artwork (not an overlay), generous 4:5 crops, almost no chrome.
     BGS.themeEngine.register({
       id: 'ins-lux',
       name: 'INS 画廊',
       tier: 'makeover',
-      description: '极简高定摄影墙 · 纯净黑白灰画廊底板 · 圆润胶囊控件',
-      swatch: ['#111111', '#f5f5f5'],
+      layout: 'caption',
+      kind: '图文卡',
+      description: '图片在上、标题在下，像刷一条纯白极简摄影主页',
+      swatch: ['#0f0f10', '#f7f7f7'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] {
       --bgs-radius-card: 14px;
       --bgs-radius-ctrl: 999px;
-      --bgs-gap: 10px;
+      --bgs-gap: 12px;
+      --bgs-thumb-ratio: 4 / 5;
+      --bgs-title-h: 30px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"][data-bgs-mode="light"] {
-      --bgs-shell-bg: #ffffff;
-      --bgs-header-bg: #ffffff;
-      --bgs-ink: #111111;
-      --bgs-muted: #737373;
-      --bgs-accent: #111111;
+      --bgs-surface: #fafafa;
+      --bgs-header: #ffffff;
+      --bgs-ink: #101010;
+      --bgs-muted: #8a8a8a;
+      --bgs-accent: #101010;
       --bgs-solid-ink: #ffffff;
-      --bgs-card: #fafafa;
+      --bgs-card: #f1f1f1;
       --bgs-card-solid: #ffffff;
-      --bgs-recessed: #f3f3f3;
-      --bgs-pill: #f4f4f5;
-      --bgs-pill-hover: #e4e4e7;
+      --bgs-recessed: #f2f2f2;
+      --bgs-pill: #f2f2f2;
+      --bgs-pill-hover: #e6e6e6;
       --bgs-line: #ececec;
-      --bgs-line-strong: #d4d4d8;
+      --bgs-line-strong: #d0d0d0;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"][data-bgs-mode="dark"] {
-      --bgs-shell-bg: #0c0c0e;
-      --bgs-header-bg: #0f0f12;
-      --bgs-ink: #fafafa;
-      --bgs-muted: #8e8e93;
+      --bgs-surface: #0b0b0d;
+      --bgs-header: #0f0f12;
+      --bgs-ink: #f6f6f6;
+      --bgs-muted: #8b8b93;
       --bgs-accent: #ffffff;
-      --bgs-solid-ink: #0c0c0e;
-      --bgs-card: #16161a;
-      --bgs-card-solid: #16161a;
-      --bgs-recessed: #1c1c21;
-      --bgs-pill: #1e1e24;
-      --bgs-pill-hover: #2c2c34;
-      --bgs-line: rgba(255, 255, 255, 0.09);
+      --bgs-solid-ink: #0b0b0d;
+      --bgs-card: #15151a;
+      --bgs-card-solid: #15151a;
+      --bgs-recessed: #1b1b21;
+      --bgs-pill: #1b1b21;
+      --bgs-pill-hover: #26262e;
+      --bgs-line: rgba(255, 255, 255, 0.07);
       --bgs-line-strong: rgba(255, 255, 255, 0.22);
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example {
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    /* Wide, airy grid — the feed is the page */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)) !important;
+      gap: 12px;
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example:hover {
-      transform: scale(1.012);
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example {
+      outline: none;
+      border: none;
+      box-shadow: none;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example .thumbnail-clipper {
+      transition: transform 0.25s ease;
+      border-radius: 14px 14px 0 0;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example:hover .thumbnail-clipper {
+      transform: scale(1.015);
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example .BGSampleTitle {
-      font-weight: 600;
-      padding: 20px 11px 8px;
+      text-align: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: var(--bgs-ink);
+      padding: 7px 8px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+      outline-offset: 1px;
+      border-radius: 15px;
+    }
+
+    /* Tabs become quiet capsule filters */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      border: none;
+      background: transparent;
+      opacity: 0.5;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      opacity: 1;
+      background: var(--bgs-pill);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
+      color: var(--bgs-ink);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ins-lux"] .bg_folder_tile {
+      border-radius: 14px;
+      outline: none;
     }
     `,
     });
@@ -3075,75 +3246,119 @@
 
   // === MODULE: themes/xiaohongshu.js ===
   {
-    // Tier B Theme 3: 小红书 (Xiaohongshu) — Signature Red Accent, Visual Note Feed Cards
+    // Tier B: 小红书 — visual note feed. Structure: caption card with a red keyword dot,
+    // 3:4 poster crops and a soft rounded grid. Red is used as ink, not as a flood.
     BGS.themeEngine.register({
       id: 'xiaohongshu',
       name: '小红书',
       tier: 'makeover',
-      description: '经典小红书视觉笔记流 · 标志红高亮与饱满圆角图文卡片',
+      layout: 'caption',
+      kind: '笔记流',
+      description: '3:4 竖版封面 + 标题下的红色圆点，标准小红书笔记流',
       swatch: ['#ff2442', '#ffffff'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] {
       --bgs-radius-card: 12px;
       --bgs-radius-ctrl: 999px;
       --bgs-gap: 10px;
+      --bgs-thumb-ratio: 3 / 4;
+      --bgs-title-h: 32px;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"][data-bgs-mode="light"] {
-      --bgs-shell-bg: #f7f7f7;
-      --bgs-header-bg: #ffffff;
-      --bgs-ink: #333333;
-      --bgs-muted: #666666;
+      --bgs-surface: #f5f5f5;
+      --bgs-header: #ffffff;
+      --bgs-ink: #2b2b2b;
+      --bgs-muted: #7a7a7a;
       --bgs-accent: #ff2442;
       --bgs-solid-ink: #ffffff;
-      --bgs-card: #ffffff;
+      --bgs-card: #eeeeee;
       --bgs-card-solid: #ffffff;
       --bgs-recessed: #f2f2f2;
-      --bgs-pill: #f0f0f0;
-      --bgs-pill-hover: #e5e5e5;
-      --bgs-line: #ebebeb;
-      --bgs-line-strong: #d6d6d6;
+      --bgs-pill: #ffffff;
+      --bgs-pill-hover: #f0f0f0;
+      --bgs-line: #ececec;
+      --bgs-line-strong: #d8d8d8;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"][data-bgs-mode="dark"] {
-      --bgs-shell-bg: #121212;
-      --bgs-header-bg: #181818;
-      --bgs-ink: #f0f0f0;
-      --bgs-muted: #9e9e9e;
+      --bgs-surface: #101010;
+      --bgs-header: #171717;
+      --bgs-ink: #ededed;
+      --bgs-muted: #9b9b9b;
       --bgs-accent: #ff3b5c;
       --bgs-solid-ink: #ffffff;
-      --bgs-card: #1e1e1e;
-      --bgs-card-solid: #1e1e1e;
-      --bgs-recessed: #262626;
-      --bgs-pill: #262626;
-      --bgs-pill-hover: #333333;
-      --bgs-line: #2a2a2a;
-      --bgs-line-strong: #444444;
+      --bgs-card: #1c1c1c;
+      --bgs-card-solid: #1c1c1c;
+      --bgs-recessed: #232323;
+      --bgs-pill: #232323;
+      --bgs-pill-hover: #2e2e2e;
+      --bgs-line: #262626;
+      --bgs-line-strong: #3d3d3d;
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bgs-brand-title::before {
-      content: "";
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--bgs-accent);
-      margin-right: 7px;
-      vertical-align: middle;
-    }
-
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bgs-bound-badge {
-      background: rgba(255, 36, 66, 0.9);
-      border-color: rgba(255, 255, 255, 0.25);
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)) !important;
+      gap: 10px;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_example {
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      outline: none;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.07);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_example .BGSampleTitle {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--bgs-ink);
+      padding: 7px 9px 9px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Red keyword dot before every note title */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_example .BGSampleTitle::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: var(--bgs-accent);
+      vertical-align: 1.5px;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_example.selected-background {
-      outline: 2.5px solid var(--bgs-accent);
+      outline: 2px solid var(--bgs-accent);
+      outline-offset: 1px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bgs-bound-badge {
+      background: rgba(255, 36, 66, 0.92);
+      border-color: transparent;
+      border-radius: 6px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      border: none;
+      background: var(--bgs-pill);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="xiaohongshu"] .bg_folder_tile {
+      outline: none;
+      border-radius: 12px;
     }
     `,
     });
@@ -3151,71 +3366,174 @@
 
   // === MODULE: themes/paper-journal.js ===
   {
-    // Tier B Theme 4: 纸感手账 (Paper Journal) — Warm Archival Paper, Polaroid Frame & Ink Serif
+    // Tier B: 纸感手账 — warm paper + polaroid mounting. Structure: square print inside a
+    // thick white frame with a bottom margin, washi tape on top, serif ink caption.
     BGS.themeEngine.register({
       id: 'paper-journal',
       name: '纸感手账',
       tier: 'makeover',
-      description: '温润米白纸张与拍立得相框装裱 · 复古印章色选中标识',
-      swatch: ['#f5f0e6', '#8b5e3c'],
+      layout: 'caption',
+      kind: '拍立得',
+      description: '方形相纸 + 白色卡纸包边 + 胶带贴角，米色手账纸张质感',
+      swatch: ['#f3ede0', '#8b5e3c'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] {
-      --bgs-radius-card: 6px;
-      --bgs-radius-ctrl: 6px;
-      --bgs-gap: 12px;
+      --bgs-radius-card: 2px;
+      --bgs-radius-ctrl: 5px;
+      --bgs-gap: 16px;
+      --bgs-thumb-ratio: 1 / 1;
+      --bgs-title-h: 30px;
       font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"][data-bgs-mode="light"] {
-      --bgs-shell-bg: #f5f0e6;
-      --bgs-header-bg: #efe8da;
-      --bgs-ink: #2c241b;
-      --bgs-muted: #6f6254;
-      --bgs-accent: #8b4c2e;
-      --bgs-solid-ink: #fffaf3;
-      --bgs-card: #fcfaf5;
-      --bgs-card-solid: #f8f3e9;
-      --bgs-recessed: rgba(44, 36, 27, 0.06);
-      --bgs-pill: rgba(44, 36, 27, 0.07);
-      --bgs-pill-hover: rgba(44, 36, 27, 0.13);
-      --bgs-line: rgba(44, 36, 27, 0.14);
-      --bgs-line-strong: rgba(44, 36, 27, 0.28);
+      --bgs-surface: #f2ebdc;
+      --bgs-header: #f7f1e4;
+      --bgs-ink: #2f261b;
+      --bgs-muted: #7c6d5b;
+      --bgs-accent: #8b5e3c;
+      --bgs-solid-ink: #fdf8ee;
+      --bgs-card: #fdf8ee;
+      --bgs-card-solid: #fdf8ee;
+      --bgs-recessed: rgba(47, 38, 27, 0.06);
+      --bgs-pill: rgba(47, 38, 27, 0.07);
+      --bgs-pill-hover: rgba(47, 38, 27, 0.14);
+      --bgs-line: rgba(47, 38, 27, 0.16);
+      --bgs-line-strong: rgba(47, 38, 27, 0.34);
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"][data-bgs-mode="dark"] {
-      --bgs-shell-bg: #1c1916;
-      --bgs-header-bg: #221e1a;
-      --bgs-ink: #ebe3d5;
-      --bgs-muted: #a49887;
-      --bgs-accent: #c98a5b;
-      --bgs-solid-ink: #1c1916;
-      --bgs-card: #26221d;
-      --bgs-card-solid: #24201b;
-      --bgs-recessed: rgba(235, 227, 213, 0.06);
-      --bgs-pill: rgba(235, 227, 213, 0.08);
-      --bgs-pill-hover: rgba(235, 227, 213, 0.14);
-      --bgs-line: rgba(235, 227, 213, 0.14);
-      --bgs-line-strong: rgba(235, 227, 213, 0.28);
+      --bgs-surface: #1b1713;
+      --bgs-header: #211c17;
+      --bgs-ink: #ece2d2;
+      --bgs-muted: #a5967f;
+      --bgs-accent: #c8935f;
+      --bgs-solid-ink: #1b1713;
+      --bgs-card: #2a241d;
+      --bgs-card-solid: #2a241d;
+      --bgs-recessed: rgba(236, 226, 210, 0.06);
+      --bgs-pill: rgba(236, 226, 210, 0.08);
+      --bgs-pill-hover: rgba(236, 226, 210, 0.16);
+      --bgs-line: rgba(236, 226, 210, 0.16);
+      --bgs-line-strong: rgba(236, 226, 210, 0.34);
     }
 
+    /* Paper fibre texture on the shelf */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] {
+      background-image: repeating-linear-gradient(
+          0deg,
+          rgba(120, 100, 70, 0.035) 0px,
+          rgba(120, 100, 70, 0.035) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.28), transparent 70%);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)) !important;
+      gap: 18px 14px;
+      padding: 10px 4px 4px;
+    }
+
+    /* Polaroid: thick white mount all around, plus a deep chin under the caption */
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example {
-      box-shadow: 0 3px 10px rgba(44, 36, 27, 0.12);
-      border: 4px solid var(--bgs-card);
-      box-sizing: border-box;
+      outline: none;
+      border: 7px solid var(--bgs-card);
+      border-bottom-width: 0;
+      padding: 0 0 20px;
+      border-radius: 2px;
+      box-shadow: 0 4px 12px rgba(47, 38, 27, 0.22), 0 1px 2px rgba(47, 38, 27, 0.14);
+      background: var(--bgs-card);
+      transform: rotate(-0.5deg);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
 
-    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .thumbnail-clipper {
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      border-radius: 3px;
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example:nth-child(even) {
+      transform: rotate(0.6deg);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example:hover {
+      transform: rotate(0deg) translateY(-2px);
+      box-shadow: 0 10px 22px rgba(47, 38, 27, 0.28);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example .thumbnail-clipper {
+      border-radius: 1px;
+      aspect-ratio: 1 / 1;
+    }
+
+    /* Washi tape tucked over the top edge of the print */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      width: 42px;
+      height: 14px;
+      transform: translateX(-50%) rotate(-2.5deg);
+      background: linear-gradient(180deg, rgba(214, 196, 160, 0.92), rgba(198, 178, 140, 0.85));
+      border-left: 1px dashed rgba(255, 255, 255, 0.5);
+      border-right: 1px dashed rgba(255, 255, 255, 0.5);
+      box-shadow: 0 1px 3px rgba(47, 38, 27, 0.25);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Handwritten-ish caption printed on the polaroid chin */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example .BGSampleTitle {
+      display: block;
+      min-height: 0;
+      padding: 8px 2px 0;
+      background: none;
+      color: var(--bgs-ink);
+      font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+      font-size: 10.5px;
+      font-weight: 500;
+      font-style: italic;
+      text-align: center;
+      line-height: 1.35;
+      letter-spacing: 0.02em;
+      border-radius: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+      outline-offset: 3px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+      left: 3px;
+      top: 3px;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bgs-bound-badge {
       background: var(--bgs-accent);
       color: var(--bgs-solid-ink);
+      border-radius: 2px;
+      font-family: inherit;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] .bg_folder_tile {
+      outline: 1px solid var(--bgs-line);
+      border-radius: 2px;
+      box-shadow: 0 3px 9px rgba(47, 38, 27, 0.18);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] #bg_tabs .bg_tabs_list .bg_tab_button {
       border-radius: 3px;
+      border: 1px solid var(--bgs-line);
+      background: var(--bgs-card);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="paper-journal"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-accent);
+      border-color: transparent;
     }
     `,
     });
@@ -3223,40 +3541,43 @@
 
   // === MODULE: themes/x-timeline.js ===
   {
-    // Tier B Theme 5: X 影像流 (X Timeline) — Crisp Media Grid, Signature Blue Accent, Clean Hairlines
+    // Tier B: X 影像流 — dense media grid. Structure: tight overlay cards, hairline separators,
+    // a single blue accent for interaction only.
     BGS.themeEngine.register({
       id: 'x-timeline',
       name: 'X 影像流',
       tier: 'makeover',
-      description: 'X / Twitter 媒体网格美学 · 标志蓝高亮与锐利分隔线',
-      swatch: ['#1d9bf0', '#000000'],
+      layout: 'overlay',
+      kind: '密排',
+      description: '更密的网格、更细的分隔线，只用一种蓝色做交互色',
+      swatch: ['#1d9bf0', '#0a0a0c'],
       css: `
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] {
-      --bgs-radius-card: 12px;
+      --bgs-radius-card: 6px;
       --bgs-radius-ctrl: 999px;
-      --bgs-gap: 6px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bgs-gap: 4px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"][data-bgs-mode="dark"] {
-      --bgs-shell-bg: #000000;
-      --bgs-header-bg: #0a0a0c;
+      --bgs-surface: #000000;
+      --bgs-header: #000000;
       --bgs-ink: #e7e9ea;
       --bgs-muted: #71767b;
       --bgs-accent: #1d9bf0;
       --bgs-solid-ink: #ffffff;
       --bgs-card: #16181c;
       --bgs-card-solid: #16181c;
-      --bgs-recessed: #202327;
-      --bgs-pill: #1d1f23;
-      --bgs-pill-hover: #2c2f36;
+      --bgs-recessed: #16181c;
+      --bgs-pill: #16181c;
+      --bgs-pill-hover: #202327;
       --bgs-line: #2f3336;
-      --bgs-line-strong: #4a5056;
+      --bgs-line-strong: #536471;
     }
 
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"][data-bgs-mode="light"] {
-      --bgs-shell-bg: #ffffff;
-      --bgs-header-bg: #ffffff;
+      --bgs-surface: #ffffff;
+      --bgs-header: #ffffff;
       --bgs-ink: #0f1419;
       --bgs-muted: #536471;
       --bgs-accent: #1d9bf0;
@@ -3270,9 +3591,482 @@
       --bgs-line-strong: #cfd9de;
     }
 
+    /* Denser grid than the native default */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important;
+      gap: 4px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_example {
+      outline: 1px solid var(--bgs-line);
+      border-radius: 6px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_example:hover {
+      outline-color: var(--bgs-line-strong);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+      color: #ffffff;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_example .BGSampleTitle {
+      font-size: 10px;
+      font-weight: 400;
+      padding: 12px 6px 4px;
+      background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.82) 100%);
+      color: #f2f2f2;
+    }
+
     #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bgs-bound-badge {
-      background: rgba(29, 155, 240, 0.9);
+      background: rgba(29, 155, 240, 0.92);
       border-color: transparent;
+      font-size: 9px;
+      padding: 1px 6px;
+    }
+
+    /* Tabs: quiet segmented pills */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      background: transparent;
+      border-color: transparent;
+      min-width: 72px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_tabs .bg_tabs_list .bg_tab_button a {
+      color: var(--bgs-muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-recessed);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
+      color: var(--bgs-ink);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active::after {
+      content: "";
+      display: block;
+      height: 2px;
+      margin: 0 auto;
+      width: 60%;
+      background: var(--bgs-accent);
+      border-radius: 2px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_folder_tile {
+      border-radius: 8px;
+      outline: 1px solid var(--bgs-line);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="x-timeline"] .bg_folder_tile_overlay {
+      border-radius: 0 0 8px 8px;
+    }
+    `,
+    });
+  }
+
+  // === MODULE: themes/natural-field-guide.js ===
+  {
+    // Tier B: 自然图鉴 — a botanical specimen catalogue. Structure: caption cards with a
+    // ruled label band, a numbered index per card (CSS counter) and muted herbarium greens.
+    BGS.themeEngine.register({
+      id: 'natural-field-guide',
+      name: '自然图鉴',
+      tier: 'makeover',
+      layout: 'caption',
+      kind: '标本卡',
+      description: '米白标本纸 + 细线标签栏，每张图自动编号，像植物志图版',
+      swatch: ['#e9e4d3', '#4a5d3a'],
+      css: `
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] {
+      --bgs-radius-card: 2px;
+      --bgs-radius-ctrl: 4px;
+      --bgs-gap: 10px;
+      --bgs-thumb-ratio: 4 / 3;
+      --bgs-title-h: 40px;
+      font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"][data-bgs-mode="light"] {
+      --bgs-surface: #ece7d8;
+      --bgs-header: #f3efe2;
+      --bgs-ink: #33402c;
+      --bgs-muted: #77826a;
+      --bgs-accent: #4a5d3a;
+      --bgs-solid-ink: #f7f4ea;
+      --bgs-card: #f6f3e8;
+      --bgs-card-solid: #f8f5ec;
+      --bgs-recessed: rgba(51, 64, 44, 0.07);
+      --bgs-pill: rgba(51, 64, 44, 0.06);
+      --bgs-pill-hover: rgba(51, 64, 44, 0.13);
+      --bgs-line: rgba(51, 64, 44, 0.22);
+      --bgs-line-strong: rgba(51, 64, 44, 0.45);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"][data-bgs-mode="dark"] {
+      --bgs-surface: #191c16;
+      --bgs-header: #1e221a;
+      --bgs-ink: #e3e6d6;
+      --bgs-muted: #97a184;
+      --bgs-accent: #a8bb8c;
+      --bgs-solid-ink: #191c16;
+      --bgs-card: #23271d;
+      --bgs-card-solid: #262a20;
+      --bgs-recessed: rgba(227, 230, 214, 0.06);
+      --bgs-pill: rgba(227, 230, 214, 0.07);
+      --bgs-pill-hover: rgba(227, 230, 214, 0.14);
+      --bgs-line: rgba(227, 230, 214, 0.2);
+      --bgs-line-strong: rgba(227, 230, 214, 0.4);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
+      gap: 10px;
+      counter-reset: bgs-specimen;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example {
+      counter-increment: bgs-specimen;
+      outline: 1px solid var(--bgs-line);
+      background: var(--bgs-card-solid);
+      border-radius: 2px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example .thumbnail-clipper {
+      border-radius: 1px 1px 0 0;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example .BGSampleTitle {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--bgs-ink);
+      padding: 5px 8px 6px;
+      border-top: 1px solid var(--bgs-line);
+      border-radius: 0;
+    }
+
+    /* Specimen index appended to every label */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example .BGSampleTitle::after {
+      content: "No. " counter(bgs-specimen, decimal-leading-zero);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 8.5px;
+      letter-spacing: 0.08em;
+      opacity: 0.55;
+      font-weight: 400;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+      outline-offset: 1px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+      border-radius: 2px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bgs-bound-badge {
+      background: var(--bgs-accent);
+      color: var(--bgs-solid-ink);
+      border-color: transparent;
+      border-radius: 2px;
+      font-family: inherit;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      border-radius: 2px;
+      background: transparent;
+      border: 1px solid var(--bgs-line);
+      min-width: 68px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-accent);
+      border-color: transparent;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_folder_tile {
+      border-radius: 2px;
+      background: var(--bgs-card);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="natural-field-guide"] .bg_folder_tile_overlay {
+      border-radius: 0 0 2px 2px;
+      font-family: inherit;
+    }
+    `,
+    });
+  }
+
+  // === MODULE: themes/pika-gallery.js ===
+  {
+    // Tier B: 哔咔图库 — manga shelf. Structure: dark charcoal boards, magenta accent,
+    // thick bottom title band with a corner ribbon so covers read like comic volumes.
+    BGS.themeEngine.register({
+      id: 'pika-gallery',
+      name: '哔咔图库',
+      tier: 'makeover',
+      layout: 'overlay',
+      kind: '封面墙',
+      description: '炭黑书架 + 品红高亮，标题压成漫画封面书脊，选中角标像书签',
+      swatch: ['#ff2e88', '#15161a'],
+      css: `
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] {
+      --bgs-radius-card: 10px;
+      --bgs-radius-ctrl: 8px;
+      --bgs-gap: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"][data-bgs-mode="dark"] {
+      --bgs-surface: #101116;
+      --bgs-header: #15161c;
+      --bgs-ink: #f2f2f5;
+      --bgs-muted: #9a9aa8;
+      --bgs-accent: #ff2e88;
+      --bgs-solid-ink: #ffffff;
+      --bgs-card: #1c1d25;
+      --bgs-card-solid: #1c1d25;
+      --bgs-recessed: #1e1f28;
+      --bgs-pill: #22232d;
+      --bgs-pill-hover: #2c2d3a;
+      --bgs-line: rgba(255, 255, 255, 0.09);
+      --bgs-line-strong: rgba(255, 46, 136, 0.6);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"][data-bgs-mode="light"] {
+      --bgs-surface: #f4f4f6;
+      --bgs-header: #ffffff;
+      --bgs-ink: #1b1b22;
+      --bgs-muted: #6f6f7e;
+      --bgs-accent: #e5146f;
+      --bgs-solid-ink: #ffffff;
+      --bgs-card: #e8e8ee;
+      --bgs-card-solid: #ffffff;
+      --bgs-recessed: #eeeef3;
+      --bgs-pill: #ffffff;
+      --bgs-pill-hover: #ececf1;
+      --bgs-line: #e3e3ea;
+      --bgs-line-strong: rgba(229, 20, 111, 0.55);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] #bg_menu_content,
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] #bg_custom_content {
+      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)) !important;
+      gap: 8px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_example {
+      outline: 1px solid var(--bgs-line);
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_example:hover {
+      outline-color: var(--bgs-accent);
+      transform: translateY(-2px);
+    }
+
+    /* Chunky cover spine */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_example .BGSampleTitle {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      padding: 18px 7px 6px;
+      background: linear-gradient(180deg, transparent 0%, rgba(8, 8, 12, 0.92) 55%);
+      border-radius: 0 0 10px 10px;
+      border-bottom: 2px solid var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(255, 46, 136, 0.22);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bgs-bound-badge {
+      background: rgba(255, 46, 136, 0.92);
+      border-color: transparent;
+      border-radius: 5px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      border-radius: 8px;
+      background: var(--bgs-pill);
+      border: 1px solid var(--bgs-line);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-accent);
+      border-color: transparent;
+      box-shadow: 0 2px 10px rgba(255, 46, 136, 0.3);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="pika-gallery"] .bg_folder_tile {
+      border-radius: 10px;
+      background: var(--bgs-card);
+    }
+    `,
+    });
+  }
+
+  // === MODULE: themes/ao3-archive.js ===
+  {
+    // Tier B: AO3 归档 — the fanwork archive look. Structure: cream paper board, deep maroon
+    // header rules, serif work titles with a hover underline, tag-chip bound badges.
+    BGS.themeEngine.register({
+      id: 'ao3-archive',
+      name: 'AO3 归档',
+      tier: 'makeover',
+      layout: 'overlay',
+      kind: '档案',
+      description: '奶油纸面 + 深绯红标头，衬线标题悬停下划线，像一份作品归档清单',
+      swatch: ['#900000', '#f7f4ec'],
+      css: `
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] {
+      --bgs-radius-card: 3px;
+      --bgs-radius-ctrl: 3px;
+      --bgs-gap: 9px;
+      font-family: "Georgia", "Noto Serif SC", "Songti SC", serif;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"][data-bgs-mode="light"] {
+      --bgs-surface: #f7f4ec;
+      --bgs-header: #fdfbf6;
+      --bgs-ink: #2a2a2a;
+      --bgs-muted: #767676;
+      --bgs-accent: #900000;
+      --bgs-solid-ink: #ffffff;
+      --bgs-card: #efe9dc;
+      --bgs-card-solid: #fdfbf6;
+      --bgs-recessed: rgba(42, 42, 42, 0.05);
+      --bgs-pill: rgba(144, 0, 0, 0.07);
+      --bgs-pill-hover: rgba(144, 0, 0, 0.13);
+      --bgs-line: rgba(42, 42, 42, 0.22);
+      --bgs-line-strong: #900000;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"][data-bgs-mode="dark"] {
+      --bgs-surface: #1b1817;
+      --bgs-header: #211d1c;
+      --bgs-ink: #e8e1d8;
+      --bgs-muted: #9c9188;
+      --bgs-accent: #e05a5a;
+      --bgs-solid-ink: #1b1817;
+      --bgs-card: #262120;
+      --bgs-card-solid: #262120;
+      --bgs-recessed: rgba(232, 225, 216, 0.06);
+      --bgs-pill: rgba(224, 90, 90, 0.1);
+      --bgs-pill-hover: rgba(224, 90, 90, 0.18);
+      --bgs-line: rgba(232, 225, 216, 0.2);
+      --bgs-line-strong: #e05a5a;
+    }
+
+    /* Maroon rule under the whole header, like the archive banner */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg-header-fixed {
+      border-bottom: 2px solid var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg-header-row-1 h3 {
+      color: var(--bgs-accent);
+      letter-spacing: 0.01em;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example {
+      outline: 1px solid var(--bgs-line);
+      border-radius: 3px;
+      background: var(--bgs-card-solid);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example:hover {
+      outline-color: var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example .BGSampleTitle {
+      font-family: "Georgia", "Noto Serif SC", "Songti SC", serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 16px 7px 5px;
+      background: linear-gradient(180deg, transparent 0%, rgba(20, 8, 8, 0.85) 100%);
+      text-align: left;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example:hover .BGSampleTitle {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example.selected-background {
+      outline: 2px solid var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_example.selected-background::before {
+      background: var(--bgs-accent);
+      border-radius: 2px;
+    }
+
+    /* Bound badge as a tag chip */
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bgs-bound-badge {
+      background: var(--bgs-card-solid);
+      color: var(--bgs-accent);
+      border: 1px solid var(--bgs-accent);
+      border-radius: 2px;
+      font-family: inherit;
+      font-size: 9.5px;
+      padding: 1px 6px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list {
+      border-bottom: 1px solid var(--bgs-line);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list .bg_tab_button {
+      border-radius: 0;
+      background: transparent;
+      border: none;
+      border-radius: 3px 3px 0 0;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list .bg_tab_button a {
+      color: var(--bgs-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active {
+      background: var(--bgs-accent);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] #bg_tabs .bg_tabs_list .bg_tab_button.ui-tabs-active a {
+      color: #ffffff;
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_folder_tile {
+      border-radius: 3px;
+      background: var(--bgs-card);
+    }
+
+    #Backgrounds[data-bgs-ui="on"][data-bgs-theme="ao3-archive"] .bg_folder_tile_overlay {
+      border-radius: 0 0 3px 3px;
+      font-family: inherit;
     }
     `,
     });
@@ -3283,14 +4077,12 @@
     // Studio Control Bar, Settings Drawer (in-place switch updates) & HD Lightbox Preview
     const NATIVE_ENTRY_ID = 'bgs-native-entry-btn';
     const NATIVE_BATCH_ID = 'bgs-native-batch-btn';
-    const STUDIO_BAR_ID = 'bgs-studio-bar';
     const SETTINGS_ID = 'st-bgs-settings-overlay';
     const LIGHTBOX_ID = 'st-bgs-lightbox-overlay';
 
     let settingsOpen = false;
     let settingsRendered = false;
     let lightboxCard = null;
-    let dockExpanded = false;
 
     function stopOverlayPropagation(overlay) {
       const { signal } = BGS.env;
@@ -3376,195 +4168,6 @@
       });
     }
 
-    function mountStudioBar() {
-      const { doc, signal, onCleanup } = BGS.env;
-      const header = doc.getElementById('bg-header-fixed');
-      if (!header) return;
-
-      let bar = doc.getElementById(STUDIO_BAR_ID);
-      if (!bar) {
-        bar = doc.createElement('div');
-        bar.id = STUDIO_BAR_ID;
-        bar.innerHTML = `
-          <div class="bgs-brand">
-            <span class="bgs-brand-title">背景</span>
-            <span class="bgs-brand-tag" data-bgs-role="theme-tag"></span>
-            <span class="bgs-brand-tag" data-bgs-role="bound-tag" style="display:none;"></span>
-          </div>
-          <div class="bgs-tool-dock" data-bgs-role="dock">
-            <div class="bgs-tool-capsule" data-bgs-role="capsule">
-              <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-theme" title="切换风格">
-                <i class="fa-solid fa-palette"></i>
-              </button>
-              <button type="button" class="bgs-icon-btn" data-bgs-act="cycle-mode" title="日夜模式">
-                <i class="fa-solid fa-circle-half-stroke"></i>
-              </button>
-              <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-bound-filter" title="仅看已绑定">
-                <i class="fa-solid fa-link"></i>
-              </button>
-              <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-batch" title="批量删除">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-              <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-expand" title="宽屏展开">
-                <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
-              </button>
-              <button type="button" class="bgs-icon-btn" data-bgs-act="hot-reload" title="刷新与更新">
-                <i class="fa-solid fa-arrows-rotate"></i>
-              </button>
-            </div>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="toggle-dock" title="工具栏">
-              <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <button type="button" class="bgs-icon-btn" data-bgs-act="open-settings" title="设置">
-              <i class="fa-solid fa-sliders"></i>
-            </button>
-          </div>
-        `;
-        header.insertBefore(bar, header.firstChild);
-      }
-
-      bar.addEventListener(
-        'click',
-        async (e) => {
-          const btn = e.target.closest('[data-bgs-act]');
-          if (!btn) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const act = btn.getAttribute('data-bgs-act');
-
-          if (act === 'toggle-dock') {
-            dockExpanded = !dockExpanded;
-            syncStudioBar();
-            return;
-          }
-          if (act === 'open-settings') {
-            dockExpanded = false;
-            syncStudioBar();
-            openSettings();
-            return;
-          }
-          if (act === 'toggle-batch') {
-            dockExpanded = false;
-            syncStudioBar();
-            BGS.batchDelete.toggle();
-            return;
-          }
-          if (act === 'cycle-theme') {
-            const themes = BGS.themeEngine.list();
-            const cur = BGS.store.get('themeId');
-            const idx = themes.findIndex((t) => t.id === cur);
-            const next = themes[(idx + 1) % themes.length];
-            if (next) {
-              BGS.store.update({ themeId: next.id });
-              BGS.env.notify('info', `风格：${next.name}`);
-            }
-            return;
-          }
-          if (act === 'cycle-mode') {
-            const order = ['auto', 'light', 'dark'];
-            const cur = BGS.store.get('colorMode');
-            const next = order[(order.indexOf(cur) + 1) % order.length];
-            BGS.store.update({ colorMode: next });
-            BGS.env.notify('info', `配色：${getModeLabel(next)}`);
-            return;
-          }
-          if (act === 'toggle-bound-filter') {
-            const next = !BGS.store.get('filterBoundOnly');
-            BGS.store.update({ filterBoundOnly: next });
-            BGS.env.notify('info', next ? '仅显示已绑定' : '显示全部');
-            return;
-          }
-          if (act === 'toggle-expand') {
-            const next = !BGS.store.get('expandedDrawer');
-            BGS.store.update({ expandedDrawer: next });
-            return;
-          }
-          if (act === 'hot-reload') {
-            if (BGS.hotReload.isBusy()) return;
-            btn.classList.add('is-spinning');
-            BGS.tmBridge.refreshBindings();
-            BGS.perf.scanAllCards();
-            try {
-              await BGS.hotReload.reloadNow({ silentIfLatest: false });
-            } finally {
-              btn.classList.remove('is-spinning');
-            }
-          }
-        },
-        { signal }
-      );
-
-      // Auto-collapse floating capsule when clicking outside dock
-      const drawer = doc.getElementById('Backgrounds');
-      if (drawer) {
-        drawer.addEventListener(
-          'click',
-          (e) => {
-            if (dockExpanded && !e.target.closest('[data-bgs-role="dock"]')) {
-              dockExpanded = false;
-              syncStudioBar();
-            }
-          },
-          { signal }
-        );
-      }
-
-      syncStudioBar();
-
-      onCleanup(() => {
-        const el = doc.getElementById(STUDIO_BAR_ID);
-        if (el) el.remove();
-      });
-    }
-
-    function syncStudioBar() {
-      const { doc } = BGS.env;
-      const bar = doc.getElementById(STUDIO_BAR_ID);
-      if (!bar) return;
-
-      const prefs = BGS.store.get();
-      const theme = BGS.themeEngine.get(prefs.themeId);
-      const themeTag = bar.querySelector('[data-bgs-role="theme-tag"]');
-      if (themeTag) themeTag.textContent = theme ? theme.name : '原生微调';
-
-      const boundTag = bar.querySelector('[data-bgs-role="bound-tag"]');
-      if (boundTag) {
-        const count = BGS.tmBridge.getBoundCount();
-        if (BGS.tmBridge.isConnected() && count > 0) {
-          boundTag.style.display = '';
-          boundTag.textContent = `已绑定 ${count}`;
-        } else {
-          boundTag.style.display = 'none';
-        }
-      }
-
-      const dock = bar.querySelector('[data-bgs-role="dock"]');
-      if (dock) {
-        dock.classList.toggle('is-expanded', dockExpanded);
-        const chevron = dock.querySelector('[data-bgs-act="toggle-dock"] i');
-        if (chevron) {
-          chevron.className = dockExpanded ? 'fa-solid fa-chevron-right' : 'fa-solid fa-chevron-left';
-        }
-      }
-
-      const modeBtn = bar.querySelector('[data-bgs-act="cycle-mode"]');
-      if (modeBtn) {
-        modeBtn.title = `配色：${getModeLabel(prefs.colorMode)}`;
-        const icon = modeBtn.querySelector('i');
-        if (icon) icon.className = getModeIcon(prefs.colorMode);
-      }
-
-      const boundFilterBtn = bar.querySelector('[data-bgs-act="toggle-bound-filter"]');
-      if (boundFilterBtn) {
-        boundFilterBtn.classList.toggle('is-active', Boolean(prefs.filterBoundOnly));
-      }
-
-      const expandBtn = bar.querySelector('[data-bgs-act="toggle-expand"]');
-      if (expandBtn) {
-        expandBtn.classList.toggle('is-active', Boolean(prefs.expandedDrawer));
-      }
-    }
-
     function renderSwitchBtn(key, isOn, label) {
       return `<button type="button" role="switch" aria-checked="${isOn ? 'true' : 'false'}" aria-label="${label}" class="bgs-switch ${isOn ? 'is-on' : ''}" data-bgs-toggle="${key}"></button>`;
     }
@@ -3590,6 +4193,7 @@
               </span>
             </div>
             <div class="bgs-theme-desc">${escapeHtml(t.description || '')}</div>
+            ${t.kind ? `<span class="bgs-theme-kind">${escapeHtml(t.kind)}</span>` : ''}
           </button>
         `
           )
@@ -3726,8 +4330,16 @@
               </div>
 
               <div class="bgs-row">
-                <span>美化绑定角标</span>
-                ${renderSwitchBtn('showBoundBadges', prefs.showBoundBadges, '美化绑定角标')}
+                <span>绑定角标</span>
+                ${renderSwitchBtn('showBoundBadges', prefs.showBoundBadges, '绑定角标')}
+              </div>
+
+              <div class="bgs-row">
+                <div class="bgs-row-label">
+                  <span>仅看已绑定</span>
+                  <span class="bgs-row-sub">只显示已绑定美化主题的背景</span>
+                </div>
+                ${renderSwitchBtn('filterBoundOnly', prefs.filterBoundOnly, '仅看已绑定')}
               </div>
 
               <div class="bgs-row">
@@ -4040,17 +4652,14 @@
 
     function init() {
       mountNativeButtons();
-      mountStudioBar();
       mountSettingsOverlay();
       mountLightbox();
 
       BGS.store.subscribe(() => {
-        syncStudioBar();
         syncSettingsControls();
       });
 
       BGS.tmBridge.subscribe(() => {
-        syncStudioBar();
         syncSettingsControls();
       });
     }

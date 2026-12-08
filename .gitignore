@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local visual harness output (regenerate with `node scripts/preview.mjs`)
+preview/

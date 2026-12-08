@@ -1,4 +1,4 @@
-// Extensible Theme Engine with Auto/Light/Dark SmartTheme Detection & Instant Appearance Toggle
+// Extensible Theme Engine: Auto/Light/Dark SmartTheme detection, structural layouts & instant appearance toggle.
 const THEME_STYLE_ID = 'st-bgs-theme-style';
 const registry = new Map();
 
@@ -57,71 +57,105 @@ function resolveMode(colorMode) {
   return detectHostDark() ? 'dark' : 'light';
 }
 
+/* ------------------------------------------------------------------
+ * Structural layout: ST always nests .BGSampleTitle inside
+ * .thumbnail-clipper. Themes that want a real caption block below the
+ * artwork need the node moved out; overlay themes need it back in.
+ * ------------------------------------------------------------------ */
+function layoutCard(card, theme) {
+  if (!card || !card.classList || !card.classList.contains('bg_example')) return;
+  const title = card.querySelector('.BGSampleTitle');
+  const clipper = card.querySelector('.thumbnail-clipper');
+  if (!title || !clipper) return;
+
+  const caption = (theme || get(BGS.store.get('themeId')))?.layout === 'caption';
+  const inClipper = title.parentElement === clipper;
+
+  if (caption && inClipper) {
+    card.appendChild(title);
+  } else if (!caption && !inClipper) {
+    clipper.appendChild(title);
+  }
+}
+
+function layoutAll(theme) {
+  const { doc } = BGS.env;
+  const containers = [doc.getElementById('bg_menu_content'), doc.getElementById('bg_custom_content')].filter(Boolean);
+  for (const container of containers) {
+    const cards = container.querySelectorAll('.bg_example');
+    for (let i = 0; i < cards.length; i++) layoutCard(cards[i], theme);
+  }
+}
+
+function clearAppearance() {
+  const { doc } = BGS.env;
+  const drawer = doc.getElementById('Backgrounds');
+  if (drawer) {
+    for (const attr of [
+      'data-bgs-ui',
+      'data-bgs-theme',
+      'data-bgs-mode',
+      'data-bgs-titles',
+      'data-bgs-ratio',
+      'data-bgs-layout',
+      'data-bgs-scrollbar',
+    ]) {
+      drawer.removeAttribute(attr);
+    }
+  }
+  const styleEl = doc.getElementById(THEME_STYLE_ID);
+  if (styleEl) styleEl.textContent = '';
+}
+
 function applyTheme() {
   const { doc } = BGS.env;
   const drawer = doc.getElementById('Backgrounds');
   if (!drawer) return;
 
   const prefs = BGS.store.get();
-  let styleEl = doc.getElementById(THEME_STYLE_ID);
 
-  // When Appearance is OFF: strip all appearance attributes & theme CSS so ST native UI is 100% restored!
+  // Appearance OFF -> strip every attribute & theme CSS so ST's native UI is 100% restored
   if (!prefs.uiEnabled) {
-    drawer.removeAttribute('data-bgs-ui');
-    drawer.removeAttribute('data-bgs-theme');
-    drawer.removeAttribute('data-bgs-mode');
-    drawer.removeAttribute('data-bgs-titles');
-    drawer.removeAttribute('data-bgs-ratio');
-    drawer.removeAttribute('data-bgs-scrollbar');
-    drawer.removeAttribute('data-bgs-expanded');
-    if (styleEl) styleEl.textContent = '';
+    clearAppearance();
+    layoutAll({ layout: 'overlay' });
     return;
   }
 
   const theme = get(prefs.themeId);
   const mode = resolveMode(prefs.colorMode);
+  const layout = theme?.layout === 'caption' ? 'caption' : 'overlay';
 
   drawer.setAttribute('data-bgs-ui', 'on');
   drawer.setAttribute('data-bgs-theme', theme ? theme.id : 'native-polish');
   drawer.setAttribute('data-bgs-mode', mode);
   drawer.setAttribute('data-bgs-titles', prefs.showTitles || 'always');
   drawer.setAttribute('data-bgs-ratio', prefs.cardRatio || 'auto');
+  drawer.setAttribute('data-bgs-layout', layout);
   drawer.setAttribute('data-bgs-scrollbar', prefs.hideScrollbar ? 'hidden' : 'visible');
-  drawer.setAttribute('data-bgs-expanded', prefs.expandedDrawer ? '1' : '0');
 
+  let styleEl = doc.getElementById(THEME_STYLE_ID);
   if (!styleEl) {
     styleEl = doc.createElement('style');
     styleEl.id = THEME_STYLE_ID;
     doc.head.appendChild(styleEl);
   }
   const nextCss = theme?.css || '';
-  if (styleEl.textContent !== nextCss) {
-    styleEl.textContent = nextCss;
-  }
+  if (styleEl.textContent !== nextCss) styleEl.textContent = nextCss;
+
+  layoutAll(theme);
 }
 
 function init() {
   applyTheme();
   BGS.store.subscribe(() => applyTheme());
   BGS.tmBridge.subscribe((reason) => {
-    if (reason === 'tm-changed' || reason === 'tm-ready') {
-      applyTheme();
-    }
+    if (reason === 'tm-changed' || reason === 'tm-ready') applyTheme();
   });
   BGS.env.onCleanup(() => {
     const { doc } = BGS.env;
     const styleEl = doc.getElementById(THEME_STYLE_ID);
     if (styleEl) styleEl.remove();
-    const drawer = doc.getElementById('Backgrounds');
-    if (drawer) {
-      drawer.removeAttribute('data-bgs-ui');
-      drawer.removeAttribute('data-bgs-theme');
-      drawer.removeAttribute('data-bgs-mode');
-      drawer.removeAttribute('data-bgs-titles');
-      drawer.removeAttribute('data-bgs-ratio');
-      drawer.removeAttribute('data-bgs-scrollbar');
-      drawer.removeAttribute('data-bgs-expanded');
-    }
+    clearAppearance();
   });
 }
 
@@ -131,5 +165,7 @@ BGS.themeEngine = {
   get,
   resolveMode,
   applyTheme,
+  layoutCard,
+  layoutAll,
   init,
 };

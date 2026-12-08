@@ -173,50 +173,33 @@ const PERF_CSS = `
   max-width: calc(100% - 64px);
 }
 
-/* Quick HD Lightbox preview button on cards */
+/* Quick HD Lightbox action (lives inside ST's own card menu row) */
 #Backgrounds .bgs-preview-btn {
-  position: absolute;
-  left: 5px;
-  bottom: 24px;
-  z-index: 5;
+  cursor: pointer;
+  color: #ffffff;
   width: 24px;
   height: 24px;
-  padding: 0;
-  margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 6px;
-  background: rgba(16, 16, 20, 0.76);
-  color: #ffffff;
-  display: inline-flex;
+  font-size: 1.05em;
+  border-radius: 5px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  cursor: pointer;
-  opacity: 0;
-  transform: scale(0.92);
-  transition: opacity 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
-}
-
-#Backgrounds .bg_example:hover .bgs-preview-btn,
-#Backgrounds .bg_example:focus-within .bgs-preview-btn {
-  opacity: 1;
-  transform: scale(1);
+  opacity: 0.85;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
 }
 
 #Backgrounds .bgs-preview-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.2);
+  opacity: 1;
 }
 
 @media (max-width: 720px), (hover: none) {
   #Backgrounds .bgs-preview-btn {
-    opacity: 0.78;
-    transform: scale(1);
-    width: 26px;
-    height: 26px;
+    opacity: 1;
   }
 }
 
-/* Compact icon-only native entry buttons when Appearance is OFF */
+/* Compact icon-only studio buttons (visible whether appearance is ON or OFF) */
 #bgs-native-entry-btn,
 #bgs-native-batch-btn {
   display: inline-flex;
@@ -225,9 +208,9 @@ const PERF_CSS = `
   flex-shrink: 0;
 }
 
-#Backgrounds[data-bgs-ui="on"] #bgs-native-entry-btn,
-#Backgrounds[data-bgs-ui="on"] #bgs-native-batch-btn {
-  display: none !important;
+#bgs-native-batch-btn.is-active,
+#bgs-native-entry-btn.is-active {
+  color: var(--golden, #eab308);
 }
 `;
 

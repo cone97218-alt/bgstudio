@@ -27,6 +27,9 @@ const MODULE_ORDER = [
   'themes/xiaohongshu.js',
   'themes/paper-journal.js',
   'themes/x-timeline.js',
+  'themes/natural-field-guide.js',
+  'themes/pika-gallery.js',
+  'themes/ao3-archive.js',
   'ui/studio-ui.js',
   'index.js',
 ];

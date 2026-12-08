@@ -271,29 +271,33 @@ function decorateCardMetadata(card) {
     card.removeAttribute('data-bgs-bound');
   }
 
-  // Filter bound-only visibility (only when uiEnabled & filterBoundOnly)
-  if (prefs.uiEnabled && prefs.filterBoundOnly) {
+  // Filter bound-only visibility
+  if (prefs.filterBoundOnly) {
     card.classList.toggle('bgs-filter-hidden', themes.length === 0);
   } else {
     card.classList.remove('bgs-filter-hidden');
   }
 
-  // Quick HD Preview button (must NOT have bgfile attr; stops propagation so click doesn't accidentally switch bg)
+  // Quick HD Preview action joins ST's own .jg-menu row (no extra floating chrome)
   let previewBtn = card.querySelector('.bgs-preview-btn');
   if (prefs.perfEnabled || prefs.uiEnabled) {
+    const menu = card.querySelector('.jg-menu');
     if (!previewBtn) {
-      previewBtn = BGS.env.doc.createElement('button');
-      previewBtn.type = 'button';
-      previewBtn.className = 'jg-button bgs-preview-btn';
+      previewBtn = BGS.env.doc.createElement('div');
+      previewBtn.className = 'jg-button bgs-preview-btn fa-solid fa-expand';
       previewBtn.setAttribute('data-action', 'bgs-preview');
+      previewBtn.setAttribute('role', 'button');
       previewBtn.title = '高清大图预览';
       previewBtn.setAttribute('aria-label', '高清大图预览');
-      previewBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
-      card.appendChild(previewBtn);
     }
+    const mount = menu || card;
+    if (previewBtn.parentElement !== mount) mount.appendChild(previewBtn);
   } else if (previewBtn) {
     previewBtn.remove();
   }
+
+  // Structural theme layout (caption-below-image vs overlay title)
+  BGS.themeEngine?.layoutCard?.(card);
 }
 
 function scanAllCards() {
@@ -427,7 +431,7 @@ async function clearThumbCache() {
 
 function evictThumbCache(bgfile, isCustom) {
   const { host, thumbDb } = BGS.env;
-  for (const edge of [480, 560, 720]) {
+  for (const edge of [0, 480, 560, 720]) {
     const key = makeThumbCacheKey(bgfile, isCustom, edge);
     if (memBlobUrls.has(key)) {
       try { (host.URL || URL).revokeObjectURL(memBlobUrls.get(key)); } catch {}

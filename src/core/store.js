@@ -13,14 +13,13 @@ const DEFAULT_PREFS = Object.freeze({
 
   // Independent Appearance Engine (false = 100% native ST drawer appearance)
   uiEnabled: true,
-  themeId: 'veil-atelier',
+  themeId: 'native-polish',
   colorMode: 'auto', // 'auto' | 'light' | 'dark'
   showTitles: 'always', // 'always' | 'hover' | 'clean'
   cardRatio: 'auto', // 'auto' | '16/9' | '4/3' | '1/1' | '3/4'
   showBoundBadges: true,
   filterBoundOnly: false,
   hideScrollbar: true,
-  expandedDrawer: false,
 });
 
 const PREF_KEYS = Object.keys(DEFAULT_PREFS);
